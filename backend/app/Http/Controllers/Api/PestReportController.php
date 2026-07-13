@@ -25,6 +25,7 @@ class PestReportController extends Controller
             'longitude' => 'nullable|numeric',
             'severity' => 'required|in:low,medium,high',
             'report_date' => 'required|date',
+            'photo' => 'nullable|image|max:10240', // Max 10MB
         ]);
 
         $user = Auth::user();
@@ -48,6 +49,11 @@ class PestReportController extends Controller
             ]);
         }
 
+        $photoPath = null;
+        if ($request->hasFile('photo')) {
+            $photoPath = $request->file('photo')->store('pest_reports', 'public');
+        }
+
         $report = PestReport::create([
             'user_id' => $user->id,
             'planting_id' => $planting->id,
@@ -57,6 +63,7 @@ class PestReportController extends Controller
             'longitude' => $request->longitude ?? 107.3376,
             'severity' => $validated['severity'],
             'report_date' => $validated['report_date'],
+            'photo_path' => $photoPath,
         ]);
 
         // Create notification for admin (dinas_pertanian)

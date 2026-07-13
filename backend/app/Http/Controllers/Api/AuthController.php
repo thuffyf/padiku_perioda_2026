@@ -11,11 +11,11 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $request->validate([
-            'email' => 'required|email',
+            'phone' => 'required|string',
             'password' => 'required',
         ]);
 
-        if (Auth::attempt($request->only('email', 'password'))) {
+        if (Auth::attempt($request->only('phone', 'password'))) {
             $user = Auth::user();
 
             if ($user->status === 'pending') {
@@ -58,7 +58,7 @@ class AuthController extends Controller
 
         return response()->json([
             'success' => false,
-            'message' => 'Invalid email or password'
+            'message' => 'Nomor HP atau kata sandi salah'
         ], 401);
     }
 
@@ -66,36 +66,18 @@ class AuthController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
-            'password' => 'required|string|min:8',
-            'phone' => 'required|string|max:20',
-            'address' => 'required|string',
-            'district' => 'nullable|string|max:100',
+            'nik' => 'required|string|size:16|unique:users,nik',
+            'phone' => 'required|string|max:20|unique:users,phone',
             'village' => 'required|string|max:100',
-            'profile_photo' => 'nullable|image|max:4096',
-            'document_file' => 'nullable|file|max:10240', // Max 10MB document
+            'password' => 'required|string|min:6',
         ]);
-
-        $photoPath = null;
-        if ($request->hasFile('profile_photo')) {
-            $photoPath = $request->file('profile_photo')->store('farmers', 'public');
-        }
-
-        $documentPath = null;
-        if ($request->hasFile('document_file')) {
-            $documentPath = $request->file('document_file')->store('documents', 'public');
-        }
 
         $user = \App\Models\User::create([
             'name' => $request->name,
-            'email' => $request->email,
-            'password' => \Illuminate\Support\Facades\Hash::make($request->password),
+            'nik' => $request->nik,
             'phone' => $request->phone,
-            'address' => $request->address,
-            'district' => $request->district ?? 'Karawang',
             'village' => $request->village,
-            'profile_photo_path' => $photoPath,
-            'document_path' => $documentPath,
+            'password' => \Illuminate\Support\Facades\Hash::make($request->password),
             'user_type' => 'petani',
             'status' => 'pending', // strict approval
         ]);

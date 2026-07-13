@@ -103,6 +103,51 @@ class _InputJadwalTanamScreenState extends State<InputJadwalTanamScreen> {
 
     _formKey.currentState?.save();
 
+    // Simulasi Cek Kuota per Desa/Kecamatan (Oversupply)
+    // Dalam kasus nyata, nilai ini dicek via API berdasarkan luas lahan (hektar) per daerah.
+    bool isOversupply = true; // Hardcode true untuk demonstrasi
+
+    if (isOversupply) {
+      bool? confirm = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
+            children: const [
+              Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 28),
+              SizedBox(width: 8),
+              Text('Peringatan Kuota', style: TextStyle(fontSize: 18)),
+            ],
+          ),
+          content: const Text(
+            'Kuota tanam desa ini penuh (oversupply = batas maksimal hektar minggu ini tercapai).\n\n'
+            'Jika Anda tetap menanam saat ini, harga panen nanti berisiko anjlok. Saran: Tunda 1 minggu.',
+            style: TextStyle(fontSize: 14, height: 1.5),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false), // Tunda
+              child: const Text('Tunda 1 Minggu', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true), // Tetap Tanam
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red.shade600,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              child: const Text('Tetap Tanam', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      );
+
+      if (confirm != true) {
+        return; // Batal simpan (ditunda)
+      }
+    }
+
     setState(() {
       _isLoading = true;
     });

@@ -32,20 +32,19 @@ class PlantingController extends Controller
         $plantingDate = \Carbon\Carbon::parse($validated['planting_date']);
         $district = $user->district ?? 'Cikampek';
 
-        $conflicts = Planting::whereHas('user', function($q) use ($district) {
+        // Aturan baru: Cek kuota berdasarkan luas Hektar (bukan jumlah petani)
+        $totalHectares = Planting::whereHas('user', function($q) use ($district) {
                 $q->where('district', $district);
             })
             ->whereBetween('planting_date', [
                 $plantingDate->copy()->subDays(7), 
                 $plantingDate->copy()->addDays(7)
             ])
-            ->count();
+            ->sum('area_hectares');
 
-        if ($conflicts >= 1) {
-            return response()->json([
-                'message' => 'Gagal menyimpan: Potensi panen serempak (' . $conflicts . ' lahan) di Kec. ' . $district . ' pada minggu ini. Silakan geser tanggal tanam Anda.'
-            ], 422);
-        }
+        // Note: Tidak ada lagi hard block (return 422) di sini.
+        // Peringatan Soft Block ditangani di checkConflict() dan frontend.
+        // Jika petani tetap memilih simpan (setelah peringatan), sistem mengizinkan.
 
         $planting = Planting::create([
             'user_id' => $user->id,
@@ -77,19 +76,21 @@ class PlantingController extends Controller
         $plantingDate = \Carbon\Carbon::parse($request->planting_date);
         $district = $user->district ?? 'Cikampek';
 
-        $conflicts = Planting::whereHas('user', function($q) use ($district) {
+        // Aturan baru: Hitung total luas lahan (Hektar) di kecamatan tersebut
+        $totalHectares = Planting::whereHas('user', function($q) use ($district) {
                 $q->where('district', $district);
             })
             ->whereBetween('planting_date', [
                 $plantingDate->copy()->subDays(7), 
                 $plantingDate->copy()->addDays(7)
             ])
-            ->count();
+            ->sum('area_hectares');
 
-        if ($conflicts >= 1) {
+        // Batas maksimal contoh: 50 hektar per minggu per kecamatan
+        if ($totalHectares >= 50) {
             return response()->json([
                 'conflict' => true,
-                'message' => '⚠️ Gagal: Terdapat potensi panen serempak (' . $conflicts . ' lahan) di Kec. ' . $district . ' pada minggu ini. Silakan geser tanggal tanam Anda.',
+                'message' => 'Kuota tanam desa/kec. ' . $district . ' penuh (oversupply = ' . $totalHectares . ' hektar minggu ini tercapai). Jika tetap tanam hari ini, harga panen berisiko anjlok. Saran: Tunda 1 minggu.',
                 'recommendation_date' => $plantingDate->copy()->addDays(7)->format('Y-m-d')
             ]);
         }
