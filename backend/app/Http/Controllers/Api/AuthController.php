@@ -70,7 +70,14 @@ class AuthController extends Controller
             'phone' => 'required|string|max:20|unique:users,phone',
             'village' => 'required|string|max:100',
             'password' => 'required|string|min:6',
+            'farmer_type' => 'required|in:pemilik,penggarap',
+            'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg|max:5120',
         ]);
+
+        $photoPath = null;
+        if ($request->hasFile('profile_photo')) {
+            $photoPath = $request->file('profile_photo')->store('profile_photos', 'public');
+        }
 
         $user = \App\Models\User::create([
             'name' => $request->name,
@@ -79,6 +86,8 @@ class AuthController extends Controller
             'village' => $request->village,
             'password' => \Illuminate\Support\Facades\Hash::make($request->password),
             'user_type' => 'petani',
+            'farmer_type' => $request->farmer_type,
+            'profile_photo_path' => $photoPath,
             'status' => 'pending', // strict approval
         ]);
 
@@ -105,5 +114,36 @@ class AuthController extends Controller
             'success' => true,
             'message' => 'Kata sandi berhasil diperbarui.'
         ]);
+    }
+
+    public function updatePhoto(Request $request)
+    {
+        $request->validate([
+            'profile_photo' => 'required|image|mimes:jpeg,png,jpg|max:5120',
+        ]);
+
+        $user = $request->user();
+        
+        if ($request->hasFile('profile_photo')) {
+            // Delete old photo if exists
+            if ($user->profile_photo_path) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($user->profile_photo_path);
+            }
+            
+            $photoPath = $request->file('profile_photo')->store('profile_photos', 'public');
+            $user->profile_photo_path = $photoPath;
+            $user->save();
+            
+            return response()->json([
+                'success' => true,
+                'message' => 'Foto profil berhasil diperbarui.',
+                'photo_path' => $photoPath
+            ]);
+        }
+        
+        return response()->json([
+            'success' => false,
+            'message' => 'Gagal memperbarui foto profil.'
+        ], 400);
     }
 }

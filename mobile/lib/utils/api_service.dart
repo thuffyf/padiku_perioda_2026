@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:image_picker/image_picker.dart';
 
 class ApiService {
   static String get baseUrl {
@@ -39,6 +40,12 @@ class ApiService {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('auth_token', data['data']['token']);
         await prefs.setInt('user_id', data['data']['user']['id']);
+        await prefs.setString('user_name', data['data']['user']['name']);
+        await prefs.setString('user_nik', data['data']['user']['nik'] ?? '-');
+        await prefs.setString('user_phone', data['data']['user']['phone'] ?? '-');
+        await prefs.setString('user_village', data['data']['user']['village'] ?? '-');
+        await prefs.setString('user_farmer_type', data['data']['user']['farmer_type'] ?? '-');
+        await prefs.setString('user_photo', data['data']['user']['profile_photo_path'] ?? '');
         return {'success': true, 'message': data['message']};
       } else {
         return {'success': false, 'message': data['message'] ?? 'Login gagal'};
@@ -51,24 +58,47 @@ class ApiService {
   static Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
-    await prefs.remove('auth_token');
     await prefs.remove('user_id');
+    await prefs.remove('user_name');
+    await prefs.remove('user_nik');
+    await prefs.remove('user_phone');
+    await prefs.remove('user_village');
+    await prefs.remove('user_farmer_type');
+    await prefs.remove('user_photo');
   }
 
   static Future<Map<String, dynamic>> register(Map<String, dynamic> data) async {
     try {
-      final response = await http.post(
-        Uri.parse('$baseUrl/register'),
-        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-        body: jsonEncode(data),
-      );
+      var request = http.MultipartRequest('POST', Uri.parse('$baseUrl/register'));
+      request.headers.addAll({'Accept': 'application/json'});
 
-      final responseData = jsonDecode(response.body);
+      for (var entry in data.entries) {
+        if (entry.key == 'profile_photo' && entry.value != null) {
+          final photoData = entry.value as Map<String, dynamic>;
+          request.files.add(http.MultipartFile.fromBytes(
+            'profile_photo',
+            photoData['bytes'],
+            filename: photoData['filename'],
+          ));
+        } else if (entry.value != null) {
+          request.fields[entry.key] = entry.value.toString();
+        }
+      }
+
+      final streamedResponse = await request.send();
+      final response = await http.Response.fromStream(streamedResponse);
+      
+      var responseData;
+      try {
+        responseData = jsonDecode(response.body);
+      } catch (_) {
+        responseData = {'message': response.body};
+      }
 
       if (response.statusCode == 201 || response.statusCode == 200) {
         return {'success': true, 'message': responseData['message'] ?? 'Pendaftaran berhasil'};
       } else {
-        return {'success': false, 'message': responseData['message'] ?? 'Gagal mendaftar'};
+        return {'success': false, 'message': responseData['message'] ?? 'Pendaftaran gagal'};
       }
     } catch (e) {
       return {'success': false, 'message': 'Koneksi bermasalah: $e'};
@@ -103,6 +133,32 @@ class ApiService {
         return {'success': true, 'message': 'Jadwal Tanam berhasil disimpan'};
       } else {
         return {'success': false, 'message': data['message'] ?? 'Gagal menyimpan data'};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Koneksi bermasalah: $e'};
+    }
+  }
+
+  static Future<Map<String, dynamic>> getPlantings() async {
+    try {
+      final token = await getToken();
+      if (token == null) {
+        return {'success': false, 'message': 'Anda belum login'};
+      }
+
+      final response = await http.get(
+        Uri.parse('$baseUrl/plantings'),
+        headers: {
+          'Accept': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      );
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        return {'success': true, 'data': data};
+      } else {
+        return {'success': false, 'message': 'Gagal mengambil data lahan'};
       }
     } catch (e) {
       return {'success': false, 'message': 'Koneksi bermasalah: $e'};
@@ -207,6 +263,45 @@ class ApiService {
         return {'success': true, 'message': data['message'] ?? 'Password berhasil diperbarui'};
       } else {
         return {'success': false, 'message': data['message'] ?? 'Gagal memperbarui password'};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Koneksi bermasalah: $e'};
+    }
+  }
+
+  static Future<Map<String, dynamic>> updateProfilePhoto(XFile photo) async {
+    try {
+      final token = await getToken();
+      if (token == null) return {'success': false, 'message': 'Token tidak tersedia'};
+
+      var request = http.MultipartRequest('POST', Uri.parse('$baseUrl/user/update-photo'));
+      request.headers.addAll({
+        'Accept': 'application/json',
+        'Authorization': 'Bearer $token',
+      });
+
+      request.files.add(http.MultipartFile.fromBytes(
+        'profile_photo',
+        await photo.readAsBytes(),
+        filename: photo.name,
+      ));
+
+      final streamedResponse = await request.send();
+      final response = await http.Response.fromStream(streamedResponse);
+      
+      var responseData;
+      try {
+        responseData = jsonDecode(response.body);
+      } catch (_) {
+        responseData = {'message': response.body};
+      }
+
+      if (response.statusCode == 200 && responseData['success'] == true) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('user_photo', responseData['photo_path']);
+        return {'success': true, 'message': responseData['message'], 'photo_path': responseData['photo_path']};
+      } else {
+        return {'success': false, 'message': responseData['message'] ?? 'Gagal memperbarui foto'};
       }
     } catch (e) {
       return {'success': false, 'message': 'Koneksi bermasalah: $e'};

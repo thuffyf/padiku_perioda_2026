@@ -327,17 +327,10 @@ class DashboardController extends Controller
         
         $validated = $request->validate([
             'name'          => 'required|string|max:255',
-            'nik'           => 'required|string|size:16',
-            'email'         => 'required|email|unique:users,email,'.$id,
+            'nik'           => 'required|string|max:20',
+            'farmer_type'   => 'required|in:pemilik,penggarap',
             'phone'         => 'required|string|max:20',
-            'district'      => 'required|string|max:100',
-            'village'       => 'required|string|max:100',
-            'address'       => 'required|string',
-            'area_hectares' => 'required|numeric',
-            'rice_variety'  => 'required|string',
-            'status'        => 'required|string',
-            'notes'         => 'nullable|string',
-            'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
+            'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg|max:5120',
         ]);
 
         $updatedFarmer = null;
@@ -351,39 +344,16 @@ class DashboardController extends Controller
             }
 
             $farmer->update([
-                'name'     => $validated['name'],
-                'nik'      => $validated['nik'],
-                'email'    => $validated['email'],
-                'phone'    => $validated['phone'],
-                'district' => $validated['district'],
-                'village'  => $validated['village'],
-                'address'  => $validated['address'],
+                'name'        => $validated['name'],
+                'nik'         => $validated['nik'],
+                'farmer_type' => $validated['farmer_type'],
+                'phone'       => $validated['phone'],
             ]);
-
-            $planting = $farmer->plantings()->first();
-            if ($planting) {
-                $planting->update([
-                    'area_hectares' => $validated['area_hectares'],
-                    'rice_variety'  => $validated['rice_variety'],
-                    'status'        => $validated['status'],
-                    'notes'         => $validated['notes'] ?? null,
-                ]);
-            } else {
-                Planting::create([
-                    'user_id'       => $farmer->id,
-                    'area_hectares' => $validated['area_hectares'],
-                    'rice_variety'  => $validated['rice_variety'],
-                    'status'        => $validated['status'],
-                    'notes'         => $validated['notes'] ?? null,
-                    'location_name' => $validated['village'],
-                    'planting_date' => now(),
-                ]);
-            }
 
             $updatedFarmer = User::where('user_type', 'petani')
                 ->with(['plantings'])
                 ->withSum('plantings', 'area_hectares')
-                ->find($id);
+                ->find($farmer->id);
         });
 
         return response()->json([

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import '../utils/app_colors.dart';
@@ -9,6 +10,7 @@ import 'harga_gabah_screen.dart';
 import 'notifikasi_screen.dart';
 import 'rekomendasi_screen.dart';
 import 'jadwal_tanam/kalender_tanam_screen.dart';
+import '../data/karawang_wilayah.dart';
 
 class DashboardScreen extends StatefulWidget {
   final int initialIndex;
@@ -698,11 +700,23 @@ class _WelcomeBanner extends StatefulWidget {
 class _WelcomeBannerState extends State<_WelcomeBanner> {
   Map<String, dynamic>? _weatherData;
   bool _isLoadingWeather = true;
+  String _userName = 'Petani';
 
   @override
   void initState() {
     super.initState();
     _fetchWeather();
+    _fetchUserName();
+  }
+
+  Future<void> _fetchUserName() async {
+    final prefs = await SharedPreferences.getInstance();
+    final name = prefs.getString('user_name');
+    if (mounted && name != null) {
+      setState(() {
+        _userName = name;
+      });
+    }
   }
 
   Future<void> _fetchWeather() async {
@@ -825,9 +839,9 @@ class _WelcomeBannerState extends State<_WelcomeBanner> {
             
             const SizedBox(height: 12),
             
-            const Text(
-              'Selamat Datang,\nBudi Santoso',
-              style: TextStyle(
+            Text(
+              'Selamat Datang,\n$_userName',
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 24, // Welcome text made larger
                 fontWeight: FontWeight.bold,
@@ -847,8 +861,43 @@ class _WelcomeBannerState extends State<_WelcomeBanner> {
   }
 }
 
-class HomeDashboard extends StatelessWidget {
+class HomeDashboard extends StatefulWidget {
   const HomeDashboard({super.key});
+
+  @override
+  State<HomeDashboard> createState() => _HomeDashboardState();
+}
+
+class _HomeDashboardState extends State<HomeDashboard> {
+  double _totalLahanAktif = 0.0;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchLahan();
+  }
+
+  Future<void> _fetchLahan() async {
+    final res = await ApiService.getPlantings();
+    if (res['success'] && mounted) {
+      final List<dynamic> data = res['data'];
+      double total = 0;
+      for (var p in data) {
+        if (p['status'] != 'harvested') {
+          total += double.tryParse(p['area_hectares'].toString()) ?? 0.0;
+        }
+      }
+      setState(() {
+        _totalLahanAktif = total;
+        _isLoading = false;
+      });
+    } else if (mounted) {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -870,7 +919,7 @@ class HomeDashboard extends StatelessWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(child: _buildTotalLahanCardModern()),
+                      Expanded(child: _buildTotalLahanCardModern(_totalLahanAktif, _isLoading)),
                       const SizedBox(width: 12),
                       Expanded(
                         child: _buildAmbilPupukCardModern(context),
@@ -1073,7 +1122,7 @@ class HomeDashboard extends StatelessWidget {
     );
   }
 
-  Widget _buildTotalLahanCardModern() {
+  Widget _buildTotalLahanCardModern(double totalLahanAktif, bool isLoading) {
     return Container(
       height: 156, // Disesuaikan agar sejajar dengan 2 grid kecil di kanan (72 + 12 + 72 = 156)
       padding: const EdgeInsets.all(20),
@@ -1099,10 +1148,10 @@ class HomeDashboard extends StatelessWidget {
           const Spacer(),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
-            children: const [
+            children: [
               Text(
-                '0',
-                style: TextStyle(
+                isLoading ? '...' : totalLahanAktif.toStringAsFixed(totalLahanAktif.truncateToDouble() == totalLahanAktif ? 0 : 2),
+                style: const TextStyle(
                   fontSize: 36,
                   fontWeight: FontWeight.bold,
                   color: AppColors.riceGreen,
@@ -1841,11 +1890,170 @@ class LineChartPainter extends CustomPainter {
 // KELAS-KELAS ORIGINAL ANDA (Dikembalikan seperti semula agar tidak error)
 // =====================================================================
 
-class DataLahanModule extends StatelessWidget {
+class DataLahanModule extends StatefulWidget {
   const DataLahanModule({super.key});
 
   @override
+  State<DataLahanModule> createState() => _DataLahanModuleState();
+}
+
+class _DataLahanModuleState extends State<DataLahanModule> {
+  // ── State variables ──────────────────────────────────────────────────
+  String _selectedUnit = 'Hektar';
+  String? _selectedKecamatan;
+  String? _selectedDesa;
+  String _selectedVarietas = 'Ciherang';
+  final TextEditingController _luasController = TextEditingController();
+  final TextEditingController _namaLahanController = TextEditingController();
+
+  double _totalLahanAktif = 0.0;
+  bool _isLoading = true;
+  bool _isSubmitting = false;
+  List<dynamic> _plantings = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchLahan();
+  }
+
+  Future<void> _fetchLahan() async {
+    final res = await ApiService.getPlantings();
+    if (res['success'] && mounted) {
+      final List<dynamic> data = res['data'];
+      double total = 0;
+      for (var p in data) {
+        if (p['status'] != 'harvested') {
+          total += double.tryParse(p['area_hectares'].toString()) ?? 0.0;
+        }
+      }
+      setState(() {
+        _plantings = data;
+        _totalLahanAktif = total;
+        _isLoading = false;
+      });
+    } else if (mounted) {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _submitForm() async {
+    if (_namaLahanController.text.isEmpty || _luasController.text.isEmpty || _selectedKecamatan == null || _selectedDesa == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Harap lengkapi semua data')),
+      );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+
+    // Convert to Hectares
+    final text = _luasController.text.replaceAll(',', '.');
+    final inputValue = double.tryParse(text) ?? 0;
+    double inHektar = inputValue;
+    if (_selectedUnit == 'Bata') {
+      inHektar = inputValue / 700;
+    } else if (_selectedUnit == 'Meter²') {
+      inHektar = inputValue / 10000;
+    }
+
+    final payload = {
+      'location_name': _namaLahanController.text,
+      'latitude': -6.3024,
+      'longitude': 107.3053,
+      'area_hectares': inHektar,
+      'planting_date': DateTime.now().toIso8601String().split('T')[0],
+      'rice_variety': _selectedVarietas,
+      'notes': 'Kec. $_selectedKecamatan, Desa $_selectedDesa',
+      'district': _selectedKecamatan,
+      'village': _selectedDesa,
+    };
+
+    final result = await ApiService.submitPlanting(payload);
+    
+    if (mounted) {
+      setState(() => _isSubmitting = false);
+      if (result['success']) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(result['message'] ?? 'Berhasil menambahkan lahan')),
+        );
+        _namaLahanController.clear();
+        _luasController.clear();
+        setState(() {
+          _selectedKecamatan = null;
+          _selectedDesa = null;
+          _selectedUnit = 'Hektar';
+        });
+        _fetchLahan(); // Refresh the list and total
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(result['message'] ?? 'Gagal menambahkan lahan')),
+        );
+      }
+    }
+  }
+
+  static const List<String> _varietasOptions = [
+    'Ciherang', 'IR64', 'Mekongga', 'Inpari 32', 'Inpari 42',
+    'Situ Bagendit', 'Ciliwung', 'Rojolele', 'Pandan Wangi', 'Lainnya',
+  ];
+
+  // ── Konversi satuan ──────────────────────────────────────────────────
+  // 1 Hektar = 10.000 m² = 700 Bata (1 Bata ≈ 14,286 m²)
+  void _onUnitChanged(String? newUnit) {
+    if (newUnit == null || newUnit == _selectedUnit) return;
+    final text = _luasController.text.replaceAll(',', '.');
+    final oldValue = double.tryParse(text);
+    if (oldValue != null && oldValue > 0) {
+      // Konversi ke Hektar dulu (satuan dasar)
+      double inHektar;
+      switch (_selectedUnit) {
+        case 'Bata':
+          inHektar = oldValue / 700;
+          break;
+        case 'Meter²':
+          inHektar = oldValue / 10000;
+          break;
+        default:
+          inHektar = oldValue;
+      }
+      // Konversi dari Hektar ke satuan baru
+      double newValue;
+      switch (newUnit) {
+        case 'Bata':
+          newValue = inHektar * 700;
+          break;
+        case 'Meter²':
+          newValue = inHektar * 10000;
+          break;
+        default:
+          newValue = inHektar;
+      }
+      // Tampilkan angka bersih (hilangkan desimal .0 jika bulat)
+      _luasController.text = newValue == newValue.roundToDouble()
+          ? newValue.toStringAsFixed(newValue.truncateToDouble() == newValue ? 0 : 2)
+          : newValue.toStringAsFixed(2);
+    }
+    setState(() => _selectedUnit = newUnit);
+  }
+
+  @override
+  void dispose() {
+    _luasController.dispose();
+    _namaLahanController.dispose();
+    super.dispose();
+  }
+
+  // ── Build ────────────────────────────────────────────────────────────
+  @override
   Widget build(BuildContext context) {
+    // Desa sesuai kecamatan terpilih
+    final desaList = _selectedKecamatan != null
+        ? (desaPerKecamatan[_selectedKecamatan] ?? <String>[])
+        : <String>[];
+
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 100),
@@ -1887,9 +2095,9 @@ class DataLahanModule extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        const Text(
-                          '0 Hektar',
-                          style: TextStyle(
+                        Text(
+                          _isLoading ? 'Memuat...' : '${_totalLahanAktif.toStringAsFixed(_totalLahanAktif.truncateToDouble() == _totalLahanAktif ? 0 : 2)} Hektar',
+                          style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                             color: Colors.black87,
@@ -1899,7 +2107,7 @@ class DataLahanModule extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  // Tambah Lahan Baru Card
+                  // ── Tambah Lahan Baru Card ──
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(20),
@@ -1926,8 +2134,16 @@ class DataLahanModule extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 20),
-                        _buildTextField('Nama/Identitas Lahan', Icons.info_outline_rounded),
+
+                        // 1) Nama / Identitas Lahan
+                        _buildTextFieldWidget(
+                          controller: _namaLahanController,
+                          hint: 'Nama/Identitas Lahan',
+                          icon: Icons.info_outline_rounded,
+                        ),
                         const SizedBox(height: 16),
+
+                        // 2) Luas Lahan + Unit (Hektar / Bata / Meter²)
                         Container(
                           decoration: BoxDecoration(
                             color: Colors.white,
@@ -1943,7 +2159,7 @@ class DataLahanModule extends StatelessWidget {
                                 ),
                                 child: DropdownButtonHideUnderline(
                                   child: DropdownButton<String>(
-                                    value: 'Hektar',
+                                    value: _selectedUnit,
                                     icon: const Icon(Icons.arrow_drop_down, color: Color(0xFF0A5C34)),
                                     style: const TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.bold),
                                     items: ['Hektar', 'Bata', 'Meter²'].map((String value) {
@@ -1952,13 +2168,14 @@ class DataLahanModule extends StatelessWidget {
                                         child: Text(value),
                                       );
                                     }).toList(),
-                                    onChanged: (_) {},
+                                    onChanged: _onUnitChanged,
                                   ),
                                 ),
                               ),
                               Expanded(
                                 child: TextField(
-                                  keyboardType: TextInputType.number,
+                                  controller: _luasController,
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                   decoration: InputDecoration(
                                     hintText: 'Luas Lahan',
                                     hintStyle: TextStyle(color: Colors.grey.shade600, fontSize: 14),
@@ -1971,38 +2188,38 @@ class DataLahanModule extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 16),
-                        _buildAutocompleteField('Cari Kecamatan (mis. Kotabaru)', Icons.map_outlined, [
-                          'Kotabaru', 'Cikampek', 'Purwasari', 'Klari', 'Jatisari'
-                        ]),
+
+                        // 3) Kecamatan — Autocomplete (30 kecamatan Karawang)
+                        _buildKecamatanAutocomplete(),
                         const SizedBox(height: 16),
-                        _buildAutocompleteField('Cari Desa/Kelurahan', Icons.location_on_outlined, [
-                          'Dawuan Timur', 'Dawuan Tengah', 'Dawuan Barat', 'Cikampek Kota'
-                        ]),
+
+                        // 4) Desa/Kelurahan — Dropdown tergantung kecamatan
+                        _buildDesaDropdown(desaList),
                         const SizedBox(height: 16),
-                        _buildDropdownField('Jenis Pengairan', 'Irigasi Teknis', Icons.water_drop_outlined),
-                        const SizedBox(height: 16),
-                        _buildDropdownField('Kondisi Tanah', 'Gembur', Icons.eco_outlined),
-                        const SizedBox(height: 16),
-                        _buildDropdownField('Status Kepemilikan', 'Milik Pribadi', Icons.business_center_outlined),
-                        const SizedBox(height: 16),
-                        _buildDropdownField('Varietas Padi', 'Ciherang', Icons.grass),
+
+                        // 5) Varietas Padi
+                        _buildVarietasDropdown(),
                         const SizedBox(height: 24),
+
+                        // Tombol Submit
                         SizedBox(
                           width: double.infinity,
                           height: 52,
                           child: ElevatedButton(
-                            onPressed: () {},
+                            onPressed: _isSubmitting ? null : _submitForm,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF0F5B33), // Dark green to match the button in image
+                              backgroundColor: const Color(0xFF0F5B33),
                               elevation: 0,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-                            child: const Text(
-                              'Tambahkan Lahan',
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
-                            ),
+                            child: _isSubmitting 
+                              ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                              : const Text(
+                                  'Tambahkan Lahan',
+                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                                ),
                           ),
                         ),
                       ],
@@ -2018,41 +2235,134 @@ class DataLahanModule extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.grey.shade200, width: 1.5),
-                    ),
-                    child: const Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'Belum ada lahan terdaftar.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.black45,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
+                  if (_isLoading)
+                    const Center(child: CircularProgressIndicator(color: Color(0xFF0A5C34)))
+                  else if (_plantings.isEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.grey.shade200, width: 1.5),
+                      ),
+                      child: const Column(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Belum ada lahan terdaftar.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.black45,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          'Silakan gunakan form di atas untuk\nmenambahkan lahan baru.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.black45,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            height: 1.4,
+                          SizedBox(height: 4),
+                          Text(
+                            'Silakan gunakan form di atas untuk\nmenambahkan lahan baru.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.black45,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              height: 1.4,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
+                    )
+                  else
+                    Column(
+                      children: _plantings.map((lahan) {
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 16),
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: Colors.grey.shade200, width: 1.5),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.02),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    lahan['location_name'] ?? 'Lahan',
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.black87,
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: lahan['status'] == 'growing' ? Colors.green.shade50 : Colors.blue.shade50,
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      lahan['status'] == 'growing' ? 'Aktif' : (lahan['status'] ?? '-'),
+                                      style: TextStyle(
+                                        color: lahan['status'] == 'growing' ? Colors.green.shade700 : Colors.blue.shade700,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  const Icon(Icons.square_foot, size: 16, color: Colors.black54),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    '${lahan['area_hectares']} Hektar',
+                                    style: const TextStyle(fontSize: 14, color: Colors.black87),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  const Icon(Icons.eco_outlined, size: 16, color: Colors.black54),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Varietas: ${lahan['rice_variety'] ?? '-'}',
+                                    style: const TextStyle(fontSize: 14, color: Colors.black87),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(Icons.location_on_outlined, size: 16, color: Colors.black54),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      lahan['notes'] ?? '-',
+                                      style: const TextStyle(fontSize: 14, color: Colors.black87),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -2061,6 +2371,8 @@ class DataLahanModule extends StatelessWidget {
       ),
     );
   }
+
+  // ── Helper Widgets ───────────────────────────────────────────────────
 
   Widget _buildTopBanner() {
     return Container(
@@ -2171,8 +2483,15 @@ class DataLahanModule extends StatelessWidget {
     );
   }
 
-  Widget _buildTextField(String hint, IconData icon, {bool isNumber = false}) {
+  /// TextField generik dengan icon prefix
+  Widget _buildTextFieldWidget({
+    required TextEditingController controller,
+    required String hint,
+    required IconData icon,
+    bool isNumber = false,
+  }) {
     return TextField(
+      controller: controller,
       keyboardType: isNumber ? TextInputType.number : TextInputType.text,
       decoration: InputDecoration(
         hintText: hint,
@@ -2197,14 +2516,19 @@ class DataLahanModule extends StatelessWidget {
     );
   }
 
-  Widget _buildAutocompleteField(String hint, IconData icon, List<String> options) {
+  /// Autocomplete Kecamatan — 30 kecamatan Karawang
+  Widget _buildKecamatanAutocomplete() {
     return Autocomplete<String>(
       optionsBuilder: (TextEditingValue textEditingValue) {
-        if (textEditingValue.text.isEmpty) {
-          return options;
-        }
-        return options.where((String option) {
-          return option.toLowerCase().contains(textEditingValue.text.toLowerCase());
+        if (textEditingValue.text.isEmpty) return kecamatanKarawang;
+        return kecamatanKarawang.where((String kec) {
+          return kec.toLowerCase().contains(textEditingValue.text.toLowerCase());
+        });
+      },
+      onSelected: (String selected) {
+        setState(() {
+          _selectedKecamatan = selected;
+          _selectedDesa = null; // Reset desa saat kecamatan berubah
         });
       },
       fieldViewBuilder: (context, textEditingController, focusNode, onFieldSubmitted) {
@@ -2212,9 +2536,9 @@ class DataLahanModule extends StatelessWidget {
           controller: textEditingController,
           focusNode: focusNode,
           decoration: InputDecoration(
-            hintText: hint,
+            hintText: 'Cari Kecamatan (mis. Kotabaru)',
             hintStyle: TextStyle(color: Colors.grey.shade600, fontSize: 14),
-            prefixIcon: Icon(icon, color: const Color(0xFF0A5C34), size: 20),
+            prefixIcon: const Icon(Icons.map_outlined, color: Color(0xFF0A5C34), size: 20),
             suffixIcon: const Icon(Icons.search, color: Colors.grey, size: 20),
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             filled: true,
@@ -2265,13 +2589,14 @@ class DataLahanModule extends StatelessWidget {
     );
   }
 
-  Widget _buildDropdownField(String label, String hint, IconData icon) {
+  /// Dropdown Desa/Kelurahan — isi tergantung kecamatan terpilih
+  Widget _buildDesaDropdown(List<String> desaList) {
     return DropdownButtonFormField<String>(
       decoration: InputDecoration(
-        labelText: label,
+        labelText: 'Desa/Kelurahan',
         labelStyle: TextStyle(color: Colors.grey.shade600, fontSize: 12),
         floatingLabelBehavior: FloatingLabelBehavior.always,
-        prefixIcon: Icon(icon, color: const Color(0xFF0A5C34), size: 20),
+        prefixIcon: const Icon(Icons.location_on_outlined, color: Color(0xFF0A5C34), size: 20),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         filled: true,
         fillColor: Colors.white,
@@ -2289,14 +2614,56 @@ class DataLahanModule extends StatelessWidget {
         ),
       ),
       icon: const Icon(Icons.arrow_drop_down, color: Colors.grey),
-      value: hint,
-      items: [
-        DropdownMenuItem(
-          value: hint,
-          child: Text(hint, style: const TextStyle(fontSize: 14, color: Colors.black87)),
+      value: _selectedDesa,
+      hint: Text(
+        _selectedKecamatan == null ? 'Pilih kecamatan dulu' : 'Pilih Desa/Kelurahan',
+        style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+      ),
+      items: desaList.map((String desa) {
+        return DropdownMenuItem<String>(
+          value: desa,
+          child: Text(desa, style: const TextStyle(fontSize: 14, color: Colors.black87)),
+        );
+      }).toList(),
+      onChanged: _selectedKecamatan == null
+          ? null
+          : (val) => setState(() => _selectedDesa = val),
+    );
+  }
+
+  /// Dropdown Varietas Padi
+  Widget _buildVarietasDropdown() {
+    return DropdownButtonFormField<String>(
+      decoration: InputDecoration(
+        labelText: 'Varietas Padi',
+        labelStyle: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        prefixIcon: const Icon(Icons.grass, color: Color(0xFF0A5C34), size: 20),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.green.shade200),
         ),
-      ],
-      onChanged: (val) {},
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.green.shade200),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFF0A5C34), width: 1.5),
+        ),
+      ),
+      icon: const Icon(Icons.arrow_drop_down, color: Colors.grey),
+      value: _selectedVarietas,
+      items: _varietasOptions.map((String varietas) {
+        return DropdownMenuItem<String>(
+          value: varietas,
+          child: Text(varietas, style: const TextStyle(fontSize: 14, color: Colors.black87)),
+        );
+      }).toList(),
+      onChanged: (val) => setState(() => _selectedVarietas = val ?? 'Ciherang'),
     );
   }
 }
@@ -3097,105 +3464,454 @@ class PengaturanModule extends StatelessWidget {
   }
 }
 
-class MenuModule extends StatelessWidget {
+class MenuModule extends StatefulWidget {
   const MenuModule({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return _buildModernModuleLayout(
-      title: 'Akun',
-      subtitle:
-          'Area akun dibuat lebih rapi agar terasa konsisten dengan beranda tanpa mengubah menu yang sudah ada.',
-      icon: Icons.person_rounded,
-      badge: 'Profil Petani',
-      children: [
-        const SizedBox(height: 20),
-        _buildSoftCard(
-          child: Row(
+  State<MenuModule> createState() => _MenuModuleState();
+}
+
+class _MenuModuleState extends State<MenuModule> {
+  String _userName = '-';
+  String _userNik = '-';
+  String _userPhone = '-';
+  String _userVillage = '-';
+  String _userFarmerType = '-';
+  String _userPhoto = '';
+  bool _isUploadingPhoto = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchUserData();
+  }
+
+  Future<void> _fetchUserData() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted) {
+      setState(() {
+        _userName = prefs.getString('user_name') ?? '-';
+        _userNik = prefs.getString('user_nik') ?? '-';
+        _userPhone = prefs.getString('user_phone') ?? '-';
+        _userVillage = prefs.getString('user_village') ?? '-';
+        String farmerType = prefs.getString('user_farmer_type') ?? '-';
+        if (farmerType.toLowerCase() == 'pemilik') {
+          _userFarmerType = 'Pemilik Lahan';
+        } else if (farmerType.toLowerCase() == 'penggarap') {
+          _userFarmerType = 'Petani Penggarap';
+        } else {
+          _userFarmerType = farmerType;
+        }
+        _userPhoto = prefs.getString('user_photo') ?? '';
+      });
+    }
+  }
+
+  Future<void> _pickAndUploadPhoto() async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? image = await picker.pickImage(source: ImageSource.gallery);
+
+    if (image != null) {
+      setState(() {
+        _isUploadingPhoto = true;
+      });
+
+      final result = await ApiService.updateProfilePhoto(image);
+
+      if (mounted) {
+        setState(() {
+          _isUploadingPhoto = false;
+        });
+        
+        if (result['success']) {
+          setState(() {
+            _userPhoto = result['photo_path'];
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Foto profil berhasil diperbarui', style: TextStyle(color: Colors.white)), backgroundColor: Colors.green),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(result['message'] ?? 'Gagal memperbarui foto', style: const TextStyle(color: Colors.white)), backgroundColor: Colors.red),
+          );
+        }
+      }
+    }
+  }
+
+  void _showChangePasswordDialog() {
+    final _newPasswordController = TextEditingController();
+    final _confirmPasswordController = TextEditingController();
+    bool _isUpdatingPassword = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return StatefulBuilder(
+          builder: (context, setStateDialog) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: const Text('Ubah Kata Sandi', style: TextStyle(color: AppColors.riceGreen, fontWeight: FontWeight.bold)),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: _newPasswordController,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: 'Kata Sandi Baru',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.riceGreen)),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _confirmPasswordController,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: 'Konfirmasi Kata Sandi',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.riceGreen)),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: _isUpdatingPassword ? null : () => Navigator.pop(context),
+                  child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.riceGreen,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: _isUpdatingPassword
+                      ? null
+                      : () async {
+                          if (_newPasswordController.text.isEmpty || _confirmPasswordController.text.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Harap isi semua kolom')));
+                            return;
+                          }
+                          if (_newPasswordController.text.length < 8) {
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kata sandi minimal 8 karakter')));
+                            return;
+                          }
+                          if (_newPasswordController.text != _confirmPasswordController.text) {
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kata sandi tidak cocok')));
+                            return;
+                          }
+
+                          setStateDialog(() {
+                            _isUpdatingPassword = true;
+                          });
+
+                          final result = await ApiService.updatePassword(_newPasswordController.text);
+
+                          if (context.mounted) {
+                            setStateDialog(() {
+                              _isUpdatingPassword = false;
+                            });
+                            Navigator.pop(context);
+                            if (result['success']) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Kata sandi berhasil diubah!'), backgroundColor: Colors.green),
+                              );
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(result['message'] ?? 'Gagal mengubah kata sandi'), backgroundColor: Colors.red),
+                              );
+                            }
+                          }
+                        },
+                  child: _isUpdatingPassword
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      : const Text('Simpan'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildWhiteAppBar(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
             children: [
               Container(
-                width: 64,
-                height: 64,
+                padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF0A5C34), Color(0xFF0A5C34)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
+                  color: const Color.fromARGB(255, 0, 64, 33).withOpacity(0.1),
+                  shape: BoxShape.circle,
                 ),
-                child: const Icon(
-                  Icons.person_rounded,
-                  color: Colors.white,
-                  size: 34,
-                ),
+                child: Image.asset('assets/images/logo_padi.png', height: 28),
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Profil Pengguna',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Akses pengaturan akun dan preferensi aplikasi dari menu yang sama seperti sebelumnya.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey.shade600,
-                        height: 1.45,
-                      ),
-                    ),
-                  ],
+              const SizedBox(width: 12),
+              const Text(
+                'PADIKU',
+                style: TextStyle(
+                  color: AppColors.riceGreen,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1,
                 ),
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 24),
-        _buildSectionHeading(
-          'Menu akun',
-          'Semua fungsi tetap dipertahankan, hanya tampilan item dibuat lebih modern.',
-        ),
-        const SizedBox(height: 14),
-        _buildMenuItem(
-          context,
-          'Pengaturan',
-          Icons.settings_rounded,
-          AppColors.riceBrown,
-          const PengaturanModule(),
-        ),
-      ],
+          Row(
+            children: [
+              IconButton(
+                icon: Icon(Icons.support_agent, color: Colors.grey.shade700),
+                onPressed: () {},
+              ),
+              IconButton(
+                icon: Icon(
+                  Icons.notifications_none,
+                  color: Colors.grey.shade700,
+                ),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const NotifikasiScreen()),
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _buildMenuItem(
-    BuildContext context,
-    String title,
-    IconData icon,
-    Color color,
-    Widget screen,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: _buildModernActionCard(
-        title: title,
-        subtitle: 'Kelola preferensi dan informasi akun Anda',
-        icon: icon,
-        color: color,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => screen),
-          );
-        },
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 30),
+        child: Column(
+          children: [
+            _buildWhiteAppBar(context),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                children: [
+                  // Card 1: Profil Pengguna
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.02),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        GestureDetector(
+                          onTap: _pickAndUploadPhoto,
+                          child: Stack(
+                            children: [
+                              CircleAvatar(
+                                radius: 50,
+                                backgroundColor: AppColors.riceGreen.withOpacity(0.1),
+                                backgroundImage: _userPhoto.isNotEmpty
+                                    ? NetworkImage('${ApiService.baseUrl}/images/$_userPhoto')
+                                    : null,
+                                child: _isUploadingPhoto 
+                                    ? const CircularProgressIndicator(color: AppColors.riceGreen)
+                                    : (_userPhoto.isEmpty
+                                      ? const Icon(Icons.person, size: 50, color: AppColors.riceGreen)
+                                      : null),
+                              ),
+                              Positioned(
+                                bottom: 0,
+                                right: 0,
+                                child: Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.riceGreen,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(Icons.edit, color: Colors.white, size: 16),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Profil Pengguna',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.riceGreen,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '$_userFarmerType • $_userVillage',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: Colors.grey,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // Card 2: Informasi Personal
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F8F1),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: Colors.green.shade50, width: 1),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.person, color: AppColors.riceGreen, size: 20),
+                            const SizedBox(width: 8),
+                            const Text(
+                              'Informasi Personal',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.riceGreen,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                        _buildInfoField('Nama Lengkap', _userName),
+                        const Divider(color: Colors.black12, height: 30),
+                        _buildInfoField('Nomor Telepon', _userPhone),
+                        const Divider(color: Colors.black12, height: 30),
+                        _buildInfoField('NIK', _userNik),
+                        const Divider(color: Colors.black12, height: 30),
+                        _buildInfoField('Lokasi Lahan', _userVillage),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Card 3: Kata Sandi
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F8F1),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: Colors.green.shade50, width: 1),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Icon(Icons.lock, color: AppColors.riceGreen, size: 20),
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: Text(
+                                'Kata Sandi',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.riceGreen,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _showChangePasswordDialog,
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.riceGreen,
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text('Ubah', style: TextStyle(fontWeight: FontWeight.bold)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        _buildInfoField('Kata Sandi Saat Ini', '********'),
+                      ],
+                    ),
+                  ),
+                  
+                  const SizedBox(height: 24),
+                  
+                  // Logout Button
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        await ApiService.logout();
+                        if (mounted) {
+                          Navigator.pushReplacementNamed(context, Routes.login);
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.red.shade50,
+                        foregroundColor: Colors.red,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      child: const Text('Keluar Akun', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _buildInfoField(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            color: Colors.grey,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: AppColors.riceGreen,
+          ),
+        ),
+      ],
     );
   }
 }

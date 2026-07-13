@@ -30,7 +30,7 @@
         <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] tracking-wider font-semibold border-b border-slate-100">
             <tr>
                 <th class="px-6 py-4 text-left">Nama</th>
-                <th class="px-6 py-4 text-left">Email</th>
+                <th class="px-6 py-4 text-left">NIK</th>
                 <th class="px-6 py-4 text-left">Telepon</th>
                 <th class="px-6 py-4 text-left">Desa</th>
                 <th class="px-6 py-4 text-left">Lahan</th>
@@ -113,15 +113,14 @@
 <div id="modalEdit" class="hidden fixed inset-0 z-50 bg-black bg-opacity-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
         <div class="flex justify-between items-center mb-1">
-            <h2 class="text-xl font-bold flex items-center gap-2">
-                <svg class="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+            <h2 class="text-xl font-bold">
                 Edit Data Petani
             </h2>
             <button type="button" onclick="toggleModal('modalEdit', false)" class="text-gray-400 hover:text-gray-600">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
             </button>
         </div>
-        <p class="text-gray-500 text-sm mb-6 ml-8">Perbarui data petani yang terdaftar di sistem PADIKU.</p>
+        <p class="text-gray-500 text-sm mb-6">Perbarui data petani yang terdaftar di sistem PADIKU.</p>
 
         <form id="editFarmerForm" enctype="multipart/form-data">
             @csrf
@@ -139,8 +138,11 @@
                         <input type="text" id="edit_nik" name="nik" required class="border border-gray-300 p-2 rounded-lg w-full focus:ring-1 focus:ring-hijau-utama outline-none">
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-gray-700 mb-1">Email <span class="text-red-500">*</span></label>
-                        <input type="email" id="edit_email" name="email" required class="border border-gray-300 p-2 rounded-lg w-full focus:ring-1 focus:ring-hijau-utama outline-none">
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Status Petani <span class="text-red-500">*</span></label>
+                        <select id="edit_farmer_type" name="farmer_type" required class="border border-gray-300 p-2 rounded-lg w-full focus:ring-1 focus:ring-hijau-utama outline-none bg-white">
+                            <option value="pemilik">Pemilik Lahan</option>
+                            <option value="penggarap">Petani Penggarap</option>
+                        </select>
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-1">Nomor Telepon <span class="text-red-500">*</span></label>
@@ -149,53 +151,13 @@
                 </div>
             </div>
 
-            <div class="mb-6">
-                <h3 class="text-xs font-bold text-hijau-utama mb-3 tracking-wider">LOKASI</h3>
-                <div class="grid grid-cols-2 gap-4 mb-4">
-                    <div>
-                        <label class="block text-xs font-medium text-gray-700 mb-1">Kecamatan <span class="text-red-500">*</span></label>
-                        <input type="text" id="edit_district" name="district" required class="border border-gray-300 p-2 rounded-lg w-full focus:ring-1 focus:ring-hijau-utama outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-gray-700 mb-1">Desa / Kelurahan <span class="text-red-500">*</span></label>
-                        <input type="text" id="edit_village" name="village" required class="border border-gray-300 p-2 rounded-lg w-full focus:ring-1 focus:ring-hijau-utama outline-none">
-                    </div>
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-700 mb-1">Alamat Lengkap <span class="text-red-500">*</span></label>
-                    <input type="text" id="edit_address" name="address" required class="border border-gray-300 p-2 rounded-lg w-full focus:ring-1 focus:ring-hijau-utama outline-none">
-                </div>
-            </div>
 
-            <div class="mb-6">
-                <h3 class="text-xs font-bold text-hijau-utama mb-3 tracking-wider">DATA LAHAN & TANAM</h3>
-                <div class="grid grid-cols-3 gap-4 mb-4">
-                    <div>
-                        <label class="block text-xs font-medium text-gray-700 mb-1">Luas Lahan (Ha) <span class="text-red-500">*</span></label>
-                        <input type="number" step="0.01" id="edit_area_hectares" name="area_hectares" required class="border border-gray-300 p-2 rounded-lg w-full focus:ring-1 focus:ring-hijau-utama outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-gray-700 mb-1">Varietas Padi <span class="text-red-500">*</span></label>
-                        <input type="text" id="edit_rice_variety" name="rice_variety" required class="border border-gray-300 p-2 rounded-lg w-full focus:ring-1 focus:ring-hijau-utama outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-gray-700 mb-1">Status <span class="text-red-500">*</span></label>
-                        <select id="edit_status" name="status" class="border border-gray-300 p-2 rounded-lg w-full focus:ring-1 focus:ring-hijau-utama outline-none bg-white">
-                            <option value="persiapan">Persiapan</option>
-                            <option value="planted">Aktif Tanam</option>
-                            <option value="harvested">Sudah Panen</option>
-                        </select>
-                    </div>
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-700 mb-1">Catatan (opsional)</label>
-                    <textarea id="edit_notes" name="notes" class="border border-gray-300 p-2 rounded-lg w-full h-20 focus:ring-1 focus:ring-hijau-utama outline-none"></textarea>
-                </div>
-            </div>
+
+
 
             <div class="flex justify-end gap-3 mt-4 pt-4 border-t">
                 <button type="button" onclick="toggleModal('modalEdit', false)" class="px-6 py-2 bg-white border border-gray-300 rounded-full text-gray-700 font-medium hover:bg-gray-50 transition-colors">Batal</button>
-                <button type="submit" class="px-6 py-2 bg-orange-600 text-white rounded-full font-medium hover:bg-orange-700 transition-colors">Simpan Perubahan</button>
+                <button type="submit" class="px-6 py-2 bg-emerald-600 text-white rounded-full font-medium hover:bg-emerald-700 transition-colors">Simpan Perubahan</button>
             </div>
         </form>
     </div>
@@ -334,32 +296,29 @@
         }
 
         return `
-            <tr class="farmer-row hover:bg-slate-50/50 transition-colors" data-name="${farmer.name.toLowerCase()}" data-district="${(farmer.village || '').toLowerCase()}" data-id="${farmer.id}">
-                <td class="px-6 py-4">
-                    <div class="flex items-center gap-3">
-                        ${photoHtml}
-                        <span class="font-semibold text-slate-800">${farmer.name}</span>
-                    </div>
+            <tr class="farmer-row hover:bg-gray-50" data-name="${farmer.name.toLowerCase()}" data-district="${(farmer.village || '').toLowerCase()}" data-id="${farmer.id}">
+                <td class="px-6 py-4 flex items-center gap-3">
+                    ${photoHtml}
+                    <span class="font-medium text-gray-900">${farmer.name}</span>
                 </td>
-                <td class="px-6 py-4 text-slate-600">${farmer.email}</td>
-                <td class="px-6 py-4 text-slate-600">${farmer.phone}</td>
-                <td class="px-6 py-4 text-slate-500 font-medium">${farmer.village || '-'}</td>
-                <td class="px-6 py-4 font-bold text-emerald-800">${area} Ha</td>
+                <td class="px-6 py-4 text-gray-600">${farmer.nik || '-'}</td>
+                <td class="px-6 py-4 text-gray-600">${farmer.phone}</td>
                 <td class="px-6 py-4">
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${getFarmerStatusClass(farmer)} border whitespace-nowrap">
-                        <span class="w-1.5 h-1.5 rounded-full ${getStatusDotColor(farmer.status)}"></span>
-                        ${getFarmerStatusText(farmer)}
-                    </span>
+                    <span class="text-gray-900 font-medium">${farmer.village || '-'}</span>
+                </td>
+                <td class="px-6 py-4 font-semibold">${area} Ha</td>
+                <td class="px-6 py-4">
+                    <span class="bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-full text-xs font-semibold">${farmer.farmer_type === 'penggarap' ? 'Petani Penggarap' : 'Pemilik Lahan'}</span>
                 </td>
                 <td class="px-6 py-4">
                     <div class="flex justify-center items-center gap-2">
                         ${farmer.status === 'pending' ? `
-                            <button onclick="openPerizinanModalById(${farmer.id})" class="bg-emerald-50 text-emerald-600 px-3.5 py-1.5 rounded-lg border border-emerald-200 hover:bg-emerald-100 transition text-xs font-semibold">Perizinan</button>
+                            <button onclick="openPerizinanModalById(${farmer.id})" class="bg-emerald-50 text-emerald-600 px-3 py-1 rounded-lg border border-emerald-200 hover:bg-emerald-100 transition text-xs font-semibold">Perizinan</button>
                         ` : (farmer.status === 'rejected' ? `
-                            <button onclick="deleteFarmer(event, ${farmer.id})" class="bg-red-50 text-red-600 px-3.5 py-1.5 rounded-lg border border-red-100 hover:bg-red-100/50 transition text-xs font-semibold">Hapus</button>
+                            <button onclick="deleteFarmer(event, ${farmer.id})" class="bg-red-50 text-red-600 px-3 py-1 rounded-lg border border-red-100 hover:bg-red-100 transition text-xs font-semibold">Hapus</button>
                         ` : `
-                            <button onclick="openEditModal(${farmer.id})" class="bg-orange-50 text-orange-600 px-3.5 py-1.5 rounded-lg border border-orange-200 hover:bg-orange-100 transition text-xs font-semibold">Edit</button>
-                            <button onclick="deleteFarmer(event, ${farmer.id})" class="bg-red-50 text-red-600 px-3.5 py-1.5 rounded-lg border border-red-100 hover:bg-red-100/50 transition text-xs font-semibold">Hapus</button>
+                            <button onclick="openEditModal(${farmer.id})" class="bg-orange-50 text-orange-600 px-3 py-1 rounded-lg border border-orange-200 hover:bg-orange-100 transition text-xs font-semibold">Edit</button>
+                            <button onclick="deleteFarmer(event, ${farmer.id})" class="bg-red-50 text-red-600 px-3 py-1 rounded-lg border border-red-100 hover:bg-red-100 transition text-xs font-semibold">Hapus</button>
                         `)}
                     </div>
                 </td>
@@ -395,19 +354,8 @@
             document.getElementById('edit_farmer_id').value = farmer.id;
             document.getElementById('edit_name').value = farmer.name;
             document.getElementById('edit_nik').value = farmer.nik;
-            document.getElementById('edit_email').value = farmer.email;
+            document.getElementById('edit_farmer_type').value = farmer.farmer_type || 'pemilik';
             document.getElementById('edit_phone').value = farmer.phone;
-            document.getElementById('edit_district').value = farmer.district;
-            document.getElementById('edit_village').value = farmer.village;
-            document.getElementById('edit_address').value = farmer.address;
-
-            if (farmer.plantings && farmer.plantings.length > 0) {
-                const planting = farmer.plantings[0];
-                document.getElementById('edit_area_hectares').value = planting.area_hectares;
-                document.getElementById('edit_rice_variety').value = planting.rice_variety;
-                document.getElementById('edit_status').value = planting.status;
-                document.getElementById('edit_notes').value = planting.notes || '';
-            }
 
             toggleModal('modalEdit', true);
         } catch (error) {
@@ -447,7 +395,13 @@
                     oldRow.outerHTML = renderFarmerRow(data.farmer);
                 }
                 toggleModal('modalEdit', false);
-                alert('Data petani berhasil diperbarui!');
+            } else {
+                if (data.errors) {
+                    const errorMessages = Object.values(data.errors).flat().join('\\n');
+                    alert('Gagal menyimpan data:\\n' + errorMessages);
+                } else {
+                    alert('Gagal memperbarui data petani: ' + (data.message || 'Error tidak diketahui'));
+                }
             }
         } catch (error) {
             console.error('Error:', error);

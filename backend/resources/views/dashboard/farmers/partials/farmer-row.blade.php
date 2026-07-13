@@ -1,5 +1,16 @@
 @php
     $planting = $farmer->plantings->first() ?? null;
+    
+    $garapanVillages = $farmer->plantings->pluck('village')->filter()->unique()->implode(', ');
+    if (empty($garapanVillages)) {
+        $garapanVillages = $farmer->plantings->pluck('notes')->map(function($note) {
+            if ($note && preg_match('/Desa\s+(.+)$/i', $note, $matches)) {
+                return trim($matches[1]);
+            }
+            return null;
+        })->filter()->unique()->implode(', ');
+    }
+
     $statusText = 'Aktif Tanam';
     $statusClass = 'bg-green-100 text-green-700 border-green-200';
     
@@ -33,12 +44,14 @@
         @endif
         <span class="font-medium text-gray-900">{{ $farmer->name }}</span>
     </td>
-    <td class="px-6 py-4 text-gray-600">{{ $farmer->email }}</td>
+    <td class="px-6 py-4 text-gray-600">{{ $farmer->nik ?? '-' }}</td>
     <td class="px-6 py-4 text-gray-600">{{ $farmer->phone }}</td>
-    <td class="px-6 py-4 text-gray-600">{{ $farmer->village ?? '-' }}</td>
+    <td class="px-6 py-4">
+        <span class="text-gray-900 font-medium">{{ $farmer->village ?? '-' }}</span>
+    </td>
     <td class="px-6 py-4 font-semibold">{{ $farmer->plantings_sum_area_hectares ?? 0 }} Ha</td>
     <td class="px-6 py-4">
-        <span class="{{ $statusClass }} px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap">● {{ $statusText }}</span>
+        <span class="bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-full text-xs font-semibold">{{ $farmer->farmer_type === 'penggarap' ? 'Petani Penggarap' : 'Pemilik Lahan' }}</span>
     </td>
     <td class="px-6 py-4 flex justify-center gap-2">
         @if($farmer->status === 'pending')

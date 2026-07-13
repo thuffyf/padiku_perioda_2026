@@ -1,4 +1,7 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../utils/app_colors.dart';
 import '../utils/routes.dart';
 import '../utils/api_service.dart';
@@ -22,7 +25,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _nikController = TextEditingController();
   final _phoneController = TextEditingController();
   String? _selectedVillage;
+  String? _selectedFarmerType = 'pemilik';
+  XFile? _profilePhoto;
   final _passwordController = TextEditingController();
+
+  Future<void> _pickImage() async {
+    final pickedFile = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (pickedFile != null) {
+      setState(() {
+        _profilePhoto = pickedFile;
+      });
+    }
+  }
 
   final List<String> _desaList = [
     'Cikampek Pusaka',
@@ -99,59 +113,76 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _isLoading = true;
       });
 
-      final response = await ApiService.register({
-        'name': _nameController.text.trim(),
-        'nik': _nikController.text.trim(),
-        'phone': _phoneController.text.trim(),
-        'village': _selectedVillage,
-        'password': _passwordController.text,
-      });
+      try {
+        final response = await ApiService.register({
+          'name': _nameController.text.trim(),
+          'nik': _nikController.text.trim(),
+          'phone': _phoneController.text.trim(),
+          'village': _selectedVillage,
+          'password': _passwordController.text,
+          'farmer_type': _selectedFarmerType,
+          if (_profilePhoto != null) 'profile_photo': {
+            'bytes': await _profilePhoto!.readAsBytes(),
+            'filename': _profilePhoto!.name,
+          },
+        });
 
-      setState(() {
-        _isLoading = false;
-      });
-
-      if (response['success']) {
         if (!mounted) return;
-        showDialog(
-          context: context,
-          barrierDismissible: false,
-          builder: (ctx) => AlertDialog(
-            backgroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: const Text(
-              'Berhasil Mendaftar',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
-            ),
-            content: const Text(
-              'Status: Pending / Konfirmasi oleh admin dalam 24 jam melalui nomor WA.\n\nNanti di situ ada informasi kalau sudah dikonfirmasi lewat WA beserta data akun yang sudah didaftarkan (nomor HP dan password).',
-              style: TextStyle(color: Colors.grey, height: 1.5),
-            ),
-            actions: [
-              TextButton(
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.riceGreen,
-                  textStyle: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  Navigator.pushReplacementNamed(context, Routes.login);
-                },
-                child: const Text('Mengerti'),
+
+        if (response['success']) {
+          showDialog(
+            context: context,
+            barrierDismissible: false,
+            builder: (ctx) => AlertDialog(
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
               ),
-            ],
-          ),
-        );
-      } else {
+              title: const Text(
+                'Berhasil Mendaftar',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+              ),
+              content: const Text(
+                'Status: Pending / Konfirmasi oleh admin dalam 24 jam melalui nomor WA.\n\nNanti di situ ada informasi kalau sudah dikonfirmasi lewat WA beserta data akun yang sudah didaftarkan (nomor HP dan password).',
+                style: TextStyle(color: Colors.grey, height: 1.5),
+              ),
+              actions: [
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.riceGreen,
+                    textStyle: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    Navigator.pushReplacementNamed(context, Routes.login);
+                  },
+                  child: const Text('Mengerti'),
+                ),
+              ],
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(response['message'] ?? 'Pendaftaran gagal'),
+              backgroundColor: AppColors.errorColor,
+            ),
+          );
+        }
+      } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(response['message'] ?? 'Pendaftaran gagal'),
+            content: Text('Terjadi kesalahan: $e'),
             backgroundColor: AppColors.errorColor,
           ),
         );
+      } finally {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+          });
+        }
       }
     }
   }
@@ -222,7 +253,43 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 14, color: Colors.grey),
                   ),
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 32),
+
+                  // Profile Photo Picker
+                  Center(
+                    child: Stack(
+                      children: [
+                        CircleAvatar(
+                          radius: 50,
+                          backgroundColor: Colors.grey.shade200,
+                          backgroundImage: _profilePhoto != null
+                              ? (kIsWeb
+                                  ? NetworkImage(_profilePhoto!.path)
+                                  : FileImage(File(_profilePhoto!.path))) as ImageProvider
+                              : null,
+                          child: _profilePhoto == null
+                              ? const Icon(Icons.person, size: 50, color: Colors.grey)
+                              : null,
+                        ),
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: InkWell(
+                            onTap: _pickImage,
+                            child: Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: const BoxDecoration(
+                                color: AppColors.riceGreen,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.camera_alt, color: Colors.white, size: 20),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 32),
 
                   // Input Nama Lengkap
                   const Text(
@@ -402,6 +469,34 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                         ),
                       );
+                    },
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Input Status Petani
+                  const Text(
+                    'Status Petani',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    value: _selectedFarmerType,
+                    decoration: _inputDecoration(
+                      hintText: 'Pilih status',
+                      prefixIcon: Icons.agriculture_outlined,
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'pemilik', child: Text('Pemilik Lahan')),
+                      DropdownMenuItem(value: 'penggarap', child: Text('Petani Penggarap')),
+                    ],
+                    onChanged: (value) {
+                      setState(() {
+                        _selectedFarmerType = value;
+                      });
                     },
                   ),
                   const SizedBox(height: 16),

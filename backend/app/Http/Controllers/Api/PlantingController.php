@@ -26,11 +26,14 @@ class PlantingController extends Controller
             'rice_variety' => 'required|string',
             'expected_harvest_date' => 'nullable|date',
             'notes' => 'nullable|string',
+            'district' => 'nullable|string',
+            'village' => 'nullable|string',
         ]);
 
         $user = Auth::user();
+
         $plantingDate = \Carbon\Carbon::parse($validated['planting_date']);
-        $district = $user->district ?? 'Cikampek';
+        $district = $validated['district'] ?? ($user->district ?? 'Cikampek');
 
         // Aturan baru: Cek kuota berdasarkan luas Hektar (bukan jumlah petani)
         $totalHectares = Planting::whereHas('user', function($q) use ($district) {
@@ -46,8 +49,7 @@ class PlantingController extends Controller
         // Peringatan Soft Block ditangani di checkConflict() dan frontend.
         // Jika petani tetap memilih simpan (setelah peringatan), sistem mengizinkan.
 
-        $planting = Planting::create([
-            'user_id' => $user->id,
+        $planting = $user->plantings()->create([
             'location_name' => $validated['location_name'],
             'latitude' => $validated['latitude'],
             'longitude' => $validated['longitude'],
@@ -55,8 +57,10 @@ class PlantingController extends Controller
             'planting_date' => $validated['planting_date'],
             'rice_variety' => $validated['rice_variety'],
             'expected_harvest_date' => $validated['expected_harvest_date'] ?? $plantingDate->copy()->addDays(90)->format('Y-m-d'),
-            'status' => 'planted',
+            'status' => 'growing',
             'notes' => $validated['notes'] ?? null,
+            'district' => $validated['district'] ?? null,
+            'village' => $validated['village'] ?? null,
         ]);
 
         return response()->json($planting, 201);

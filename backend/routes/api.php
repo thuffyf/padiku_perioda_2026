@@ -27,9 +27,17 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 Route::post('/login', [\App\Http\Controllers\Api\AuthController::class, 'login']);
 Route::post('/register', [\App\Http\Controllers\Api\AuthController::class, 'register']);
 
-// Mobile App API Routes
+Route::get('/images/{path}', function ($path) {
+    $filepath = storage_path('app/public/' . $path);
+    if (!file_exists($filepath)) {
+        abort(404);
+    }
+    return response()->file($filepath);
+})->where('path', '.*');
+
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/user/update-password', [\App\Http\Controllers\Api\AuthController::class, 'updatePassword']);
+    Route::post('/user/update-photo', [\App\Http\Controllers\Api\AuthController::class, 'updatePhoto']);
     
     // Planting routes
     Route::post('plantings/check-conflict', [PlantingController::class, 'checkConflict']);
