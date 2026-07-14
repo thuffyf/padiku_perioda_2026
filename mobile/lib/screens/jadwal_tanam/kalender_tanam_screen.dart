@@ -142,29 +142,21 @@ class _KalenderTanamScreenState extends State<KalenderTanamScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '  $label  ',
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade600, backgroundColor: Colors.white),
+          label,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
         ),
-        Container(
-          transform: Matrix4.translationValues(0, -8, 0),
-          child: TextField(
-            controller: controller,
-            decoration: InputDecoration(
-              prefixIcon: Icon(icon, color: const Color(0xFF0A5C34)),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.green.shade200),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.green.shade200),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFF0A5C34)),
-              ),
-            ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: controller,
+          decoration: InputDecoration(
+            hintText: 'Masukkan $label',
+            hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0A5C34), width: 1.5)),
           ),
         ),
       ],
@@ -176,32 +168,69 @@ class _KalenderTanamScreenState extends State<KalenderTanamScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '  $label  ',
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade600, backgroundColor: Colors.white),
+          label,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
         ),
-        Container(
-          transform: Matrix4.translationValues(0, -8, 0),
-          child: DropdownButtonFormField<String>(
-            value: value,
-            decoration: InputDecoration(
-              prefixIcon: Icon(icon, color: const Color(0xFF0A5C34)),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.green.shade200),
+        const SizedBox(height: 8),
+        Autocomplete<String>(
+          initialValue: TextEditingValue(text: value ?? ''),
+          optionsBuilder: (TextEditingValue textEditingValue) {
+            if (textEditingValue.text.isEmpty) return items;
+            return items.where((String item) {
+              return item.toLowerCase().contains(textEditingValue.text.toLowerCase());
+            });
+          },
+          onSelected: (String selected) {
+            onChanged(selected);
+          },
+          fieldViewBuilder: (context, textEditingController, focusNode, onFieldSubmitted) {
+            return TextField(
+              controller: textEditingController,
+              focusNode: focusNode,
+              onChanged: (val) {
+                onChanged(val);
+              },
+              decoration: InputDecoration(
+                hintText: 'Pilih / Cari',
+                hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
+                suffixIcon: const Icon(Icons.arrow_drop_down, color: Colors.grey, size: 24),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0A5C34), width: 1.5)),
               ),
-              enabledBorder: OutlineInputBorder(
+            );
+          },
+          optionsViewBuilder: (context, onSelected, options) {
+            return Align(
+              alignment: Alignment.topLeft,
+              child: Material(
+                elevation: 4,
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.green.shade200),
+                color: Colors.white,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: 200, maxWidth: MediaQuery.of(context).size.width - 40),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    shrinkWrap: true,
+                    itemCount: options.length,
+                    itemBuilder: (BuildContext context, int index) {
+                      final String option = options.elementAt(index);
+                      return InkWell(
+                        onTap: () => onSelected(option),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                          child: Text(option, style: const TextStyle(fontSize: 14, color: Colors.black87)),
+                        ),
+                      );
+                    },
+                  ),
+                ),
               ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFF0A5C34)),
-              ),
-            ),
-            items: items.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-            onChanged: onChanged,
-          ),
+            );
+          },
         ),
       ],
     );
@@ -220,37 +249,55 @@ class _KalenderTanamScreenState extends State<KalenderTanamScreen> {
               _buildCustomAppBar(),
               
               // Hero Card
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 20),
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  image: const DecorationImage(
+                    image: AssetImage('assets/images/bg_db.png'),
+                    fit: BoxFit.cover,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF0A5C34).withOpacity(0.3),
+                      blurRadius: 16,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
                 child: Container(
-                  width: double.infinity,
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF267A53), Color(0xFF1E5D3E)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
                     borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.green.withOpacity(0.2),
-                        blurRadius: 10,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [
+                        const Color(0xFF0A5C34).withOpacity(0.9),
+                        const Color(0xFF0A5C34).withOpacity(0.65),
+                      ],
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: const [
                       Text(
                         'Jadwal Tanam',
-                        style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       SizedBox(height: 8),
                       Text(
                         'Jadwal Tanam Ikuti Fase pertumbuhan tanaman dengan tampilan yang lebih informatif dan nyaman dilihat.',
-                        style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 13,
+                          height: 1.4,
+                        ),
                       ),
                     ],
                   ),
@@ -269,6 +316,14 @@ class _KalenderTanamScreenState extends State<KalenderTanamScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.grey.shade200, width: 1.5),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.02),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -338,15 +393,23 @@ class _KalenderTanamScreenState extends State<KalenderTanamScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.grey.shade200, width: 1.5),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.02),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
                   child: Column(
                     children: [
                       _buildDropdownWithIcon('Pilih Lahan', Icons.landscape_rounded, _selectedLahan, _lahanOptions, (val) => setState(() => _selectedLahan = val)),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 16),
                       _buildTextFieldWithIcon('Varietas Padi', Icons.grass_rounded, _varietasController),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 16),
                       _buildDropdownWithIcon('Metode Tanam', Icons.build_rounded, _selectedMetode, _metodeOptions, (val) => setState(() => _selectedMetode = val)),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 16),
                       _buildTextFieldWithIcon('Luas Lahan (Hektar)', Icons.straighten_rounded, _luasController),
                       
                       const SizedBox(height: 16),
@@ -375,8 +438,16 @@ class _KalenderTanamScreenState extends State<KalenderTanamScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF0F5F1),
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.grey.shade200, width: 1.5),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.02),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

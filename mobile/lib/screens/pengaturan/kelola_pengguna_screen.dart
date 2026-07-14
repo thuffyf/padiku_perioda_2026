@@ -254,6 +254,18 @@ class KelolaPenggunaScreen extends StatelessWidget {
               children: [
                 _buildNavItem(
                   context,
+                  Icons.home_rounded,
+                  'Beranda',
+                  false,
+                  () => Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const DashboardScreen(initialIndex: 0),
+                    ),
+                  ),
+                ),
+                _buildNavItem(
+                  context,
                   Icons.landscape_rounded,
                   'Lahan',
                   false,
@@ -264,23 +276,11 @@ class KelolaPenggunaScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+                const Spacer(),
                 _buildNavItem(
                   context,
                   Icons.calendar_month_rounded,
                   'Jadwal',
-                  false,
-                  () => Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const DashboardScreen(initialIndex: 2),
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                _buildNavItem(
-                  context,
-                  Icons.assignment_rounded,
-                  'Lapor',
                   false,
                   () => Navigator.pushReplacement(
                     context,
@@ -306,7 +306,7 @@ class KelolaPenggunaScreen extends StatelessWidget {
               onTap: () => Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => const DashboardScreen(initialIndex: 0),
+                  builder: (_) => const DashboardScreen(initialIndex: 2),
                 ),
               ),
               child: Container(
@@ -327,7 +327,7 @@ class KelolaPenggunaScreen extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.grass, color: Colors.white, size: 28),
+                    const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 28),
                     Container(
                       margin: const EdgeInsets.only(top: 3),
                       width: 20,
@@ -346,7 +346,7 @@ class KelolaPenggunaScreen extends StatelessWidget {
             bottom: 13,
             left: MediaQuery.of(context).size.width / 2 - 22,
             child: Text(
-              'Beranda',
+              'Lapor',
               style: TextStyle(
                 fontSize: 11,
                 color: AppColors.riceGreen,

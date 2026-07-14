@@ -149,7 +149,7 @@ class ApiService {
       final data = jsonDecode(response.body);
 
       if (response.statusCode == 201 || response.statusCode == 200) {
-        return {'success': true, 'message': 'Jadwal Tanam berhasil disimpan'};
+        return {'success': true};
       } else {
         return {'success': false, 'message': data['message'] ?? 'Gagal menyimpan data'};
       }
