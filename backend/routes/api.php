@@ -26,6 +26,7 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 // Authentication Routes
 Route::post('/login', [\App\Http\Controllers\Api\AuthController::class, 'login']);
 Route::post('/register', [\App\Http\Controllers\Api\AuthController::class, 'register']);
+Route::get('/farmer-groups', [\App\Http\Controllers\Api\AuthController::class, 'getFarmerGroups']);
 
 Route::get('/images/{path}', function ($path) {
     $filepath = storage_path('app/public/' . $path);

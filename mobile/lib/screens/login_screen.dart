@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../utils/app_colors.dart';
 import '../utils/routes.dart';
 import '../utils/api_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -64,7 +65,15 @@ class _LoginScreenState extends State<LoginScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(result['message'] ?? 'Login berhasil!')),
         );
-        Navigator.pushReplacementNamed(context, Routes.dashboard);
+        
+        final prefs = await SharedPreferences.getInstance();
+        final userType = prefs.getString('user_type') ?? 'petani';
+        
+        if (userType == 'kelompok_tani') {
+          Navigator.pushReplacementNamed(context, Routes.kelompokDashboard);
+        } else {
+          Navigator.pushReplacementNamed(context, Routes.dashboard);
+        }
       } else {
         setState(() {
           _apiErrorMessage = result['message'] ?? 'Login gagal!';

@@ -62,6 +62,19 @@ class AuthController extends Controller
         ], 401);
     }
 
+    public function getFarmerGroups()
+    {
+        $groups = \App\Models\User::where('user_type', 'kelompok_tani')
+                    ->where('status', '!=', 'rejected')
+                    ->select('id', 'name', 'village')
+                    ->get();
+                    
+        return response()->json([
+            'success' => true,
+            'data' => $groups
+        ]);
+    }
+
     public function register(Request $request)
     {
         $request->validate([
@@ -70,13 +83,21 @@ class AuthController extends Controller
             'phone' => 'required|string|max:20|unique:users,phone',
             'village' => 'required|string|max:100',
             'password' => 'required|string|min:6',
-            'farmer_type' => 'required|in:pemilik,penggarap',
+            'farmer_type' => 'nullable|in:pemilik,penggarap',
             'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg|max:5120',
+            'user_type' => 'required|in:petani,kelompok_tani',
+            'farmer_group' => 'nullable|string|max:255',
+            'ktp_photo' => 'nullable|image|mimes:jpeg,png,jpg|max:5120',
         ]);
 
         $photoPath = null;
         if ($request->hasFile('profile_photo')) {
             $photoPath = $request->file('profile_photo')->store('profile_photos', 'public');
+        }
+
+        $ktpPath = null;
+        if ($request->hasFile('ktp_photo')) {
+            $ktpPath = $request->file('ktp_photo')->store('ktp_photos', 'public');
         }
 
         $user = \App\Models\User::create([
@@ -85,9 +106,11 @@ class AuthController extends Controller
             'phone' => $request->phone,
             'village' => $request->village,
             'password' => \Illuminate\Support\Facades\Hash::make($request->password),
-            'user_type' => 'petani',
-            'farmer_type' => $request->farmer_type,
+            'user_type' => $request->user_type,
+            'farmer_type' => $request->farmer_type ?? 'pemilik',
+            'farmer_group' => $request->farmer_group,
             'profile_photo_path' => $photoPath,
+            'document_path' => $ktpPath,
             'status' => 'pending', // strict approval
         ]);
 

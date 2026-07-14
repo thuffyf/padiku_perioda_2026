@@ -18,6 +18,7 @@ class Planting extends Model
         'planting_date',
         'rice_variety',
         'status',
+        'fertilizer_status',
         'expected_harvest_date',
         'notes',
     ];

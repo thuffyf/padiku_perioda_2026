@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../utils/app_colors.dart';
 import '../utils/routes.dart';
 import '../utils/api_service.dart';
+import '../data/karawang_wilayah.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -29,6 +30,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
   XFile? _profilePhoto;
   final _passwordController = TextEditingController();
 
+  String _selectedUserType = 'petani';
+  String? _selectedFarmerGroup;
+  List<dynamic> _farmerGroups = [];
+  final _kiosNameController = TextEditingController();
+  XFile? _ktpPhoto;
+
+  Future<void> _pickKtpPhoto() async {
+    final pickedFile = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (pickedFile != null) {
+      setState(() { _ktpPhoto = pickedFile; });
+    }
+  }
+
+  Future<void> _fetchFarmerGroups() async {
+    final res = await ApiService.getFarmerGroups();
+    if (res['success']) {
+      setState(() { _farmerGroups = res['data']; });
+    }
+  }
+
+
   Future<void> _pickImage() async {
     final pickedFile = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (pickedFile != null) {
@@ -38,21 +60,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
-  final List<String> _desaList = [
-    'Cikampek Pusaka',
-    'Cikampek Kota',
-    'Cikampek Selatan',
-    'Cikampek Barat',
-    'Cikampek Timur',
-  ];
 
   late ScrollController _scrollController;
   bool _showTitle = false;
+  late List<String> _desaList;
 
   @override
   void initState() {
     super.initState();
+    _desaList = desaPerKecamatan.values.expand((list) => list).toList();
+    _fetchFarmerGroups();
+
     _scrollController = ScrollController();
+    _showTitle = false;
     _scrollController.addListener(() {
       if (_scrollController.offset > 100 && !_showTitle) {
         setState(() {
@@ -109,6 +129,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Future<void> _submitRegister() async {
     if (_formKey.currentState!.validate()) {
+      if (_ktpPhoto == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Mohon unggah foto KTP Anda.'), backgroundColor: AppColors.errorColor),
+        );
+        return;
+      }
       setState(() {
         _isLoading = true;
       });
@@ -120,11 +146,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
           'phone': _phoneController.text.trim(),
           'village': _selectedVillage,
           'password': _passwordController.text,
-          'farmer_type': _selectedFarmerType,
+
+          'user_type': _selectedUserType,
+          if (_selectedUserType == 'petani') 'farmer_type': _selectedFarmerType,
+          if (_selectedUserType == 'kelompok_tani') 'farmer_group': _kiosNameController.text.trim(),
+          if (_selectedUserType == 'petani' && _selectedFarmerGroup != null) 'farmer_group': _selectedFarmerGroup,
           if (_profilePhoto != null) 'profile_photo': {
             'bytes': await _profilePhoto!.readAsBytes(),
             'filename': _profilePhoto!.name,
           },
+          if (_ktpPhoto != null) 'ktp_photo': {
+            'bytes': await _ktpPhoto!.readAsBytes(),
+            'filename': _ktpPhoto!.name,
+          },
+
         });
 
         if (!mounted) return;
@@ -291,6 +326,30 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   const SizedBox(height: 32),
 
+
+                  // Dropdown Daftar Sebagai
+                  const Text(
+                    'Daftar Sebagai',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87),
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    value: _selectedUserType,
+                    decoration: _inputDecoration(
+                      hintText: 'Pilih tipe akun',
+                      prefixIcon: Icons.account_circle_outlined,
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'petani', child: Text('Petani')),
+                      DropdownMenuItem(value: 'kelompok_tani', child: Text('Kelompok Tani')),
+                    ],
+                    onChanged: (value) {
+                      setState(() {
+                        _selectedUserType = value!;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 16),
                   // Input Nama Lengkap
                   const Text(
                     'Nama Lengkap',
@@ -473,35 +532,110 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Input Status Petani
-                  const Text(
-                    'Status Petani',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black87,
+
+                  // Dynamic fields based on role
+                  if (_selectedUserType == 'petani') ...[
+                    const Text(
+                      'Status Petani',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87),
                     ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      value: _selectedFarmerType,
+                      decoration: _inputDecoration(
+                        hintText: 'Pilih status',
+                        prefixIcon: Icons.agriculture_outlined,
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 'pemilik', child: Text('Pemilik Lahan')),
+                        DropdownMenuItem(value: 'penggarap', child: Text('Petani Penggarap')),
+                      ],
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedFarmerType = value;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    
+                    const Text(
+                      'Siapa Kelompok Tani Kalian?',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87),
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      value: _selectedFarmerGroup,
+                      decoration: _inputDecoration(
+                        hintText: 'Pilih kelompok tani',
+                        prefixIcon: Icons.group_outlined,
+                      ),
+                      items: _farmerGroups.map<DropdownMenuItem<String>>((group) {
+                        return DropdownMenuItem<String>(
+                          value: group['name'],
+                          child: Text('${group['name']} (${group['village']})', overflow: TextOverflow.ellipsis),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedFarmerGroup = value;
+                        });
+                      },
+                      validator: (value) => value == null || value.isEmpty ? 'Wajib pilih kelompok tani' : null,
+                    ),
+                    const SizedBox(height: 16),
+                  ] else ...[
+                    const Text(
+                      'Nama Kios Distributor',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87),
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _kiosNameController,
+                      textInputAction: TextInputAction.next,
+                      style: const TextStyle(fontSize: 15),
+                      decoration: _inputDecoration(
+                        hintText: '*Nama harus sesuai Google Maps',
+                        prefixIcon: Icons.storefront_outlined,
+                      ),
+                      validator: (value) => (value == null || value.isEmpty) ? 'Wajib diisi' : null,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // KTP Photo
+                  const Text(
+                    'Foto KTP (Untuk sinkronisasi NIK)',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87),
                   ),
                   const SizedBox(height: 8),
-                  DropdownButtonFormField<String>(
-                    value: _selectedFarmerType,
-                    decoration: _inputDecoration(
-                      hintText: 'Pilih status',
-                      prefixIcon: Icons.agriculture_outlined,
+                  InkWell(
+                    onTap: _pickKtpPhoto,
+                    child: Container(
+                      height: 120,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade50,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.grey.shade200, width: 1.5),
+                      ),
+                      child: _ktpPhoto == null
+                          ? Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.credit_card, size: 40, color: Colors.grey),
+                                SizedBox(height: 8),
+                                Text('Tap untuk unggah foto KTP', style: TextStyle(color: Colors.grey, fontSize: 14)),
+                              ],
+                            )
+                          : ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: kIsWeb
+                                  ? Image.network(_ktpPhoto!.path, fit: BoxFit.cover, width: double.infinity)
+                                  : Image.file(File(_ktpPhoto!.path), fit: BoxFit.cover, width: double.infinity),
+                            ),
                     ),
-                    items: const [
-                      DropdownMenuItem(value: 'pemilik', child: Text('Pemilik Lahan')),
-                      DropdownMenuItem(value: 'penggarap', child: Text('Petani Penggarap')),
-                    ],
-                    onChanged: (value) {
-                      setState(() {
-                        _selectedFarmerType = value;
-                      });
-                    },
                   ),
                   const SizedBox(height: 16),
-
-                  // Input Kata Sandi
+// Input Kata Sandi
                   const Text(
                     'Password',
                     style: TextStyle(

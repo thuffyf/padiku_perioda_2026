@@ -13,37 +13,79 @@
 
 
 
+
 <div class="bg-white rounded-xl shadow-sm overflow-hidden p-6 border border-slate-100">
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 mt-2">
         <div>
-            <h2 class="text-xl font-bold text-slate-800">Daftar Petani</h2>
-            <p class="text-sm text-slate-500 font-medium" id="farmerCount">{{ $farmers->count() }} petani terdaftar</p>
+            <h2 class="text-xl font-bold text-slate-800">Daftar Petani & Kelompok Tani</h2>
+            <p class="text-sm text-slate-500 font-medium" id="farmerCount">{{ $totalFarmersCount }} pengguna terdaftar</p>
         </div>
        
         <div class="flex items-center gap-3 w-full sm:w-auto">
-            <input type="text" id="searchInput" placeholder="Cari petani..." 
+            <input type="text" id="searchInput" placeholder="Cari nama atau desa..." 
                    class="border border-slate-200 rounded-full px-5 py-2.5 w-full sm:w-64 focus:ring-2 focus:ring-green-600 outline-none transition text-sm">
         </div>
     </div>
 
-    <table class="w-full text-sm">
-        <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] tracking-wider font-semibold border-b border-slate-100">
-            <tr>
-                <th class="px-6 py-4 text-left">Nama</th>
-                <th class="px-6 py-4 text-left">NIK</th>
-                <th class="px-6 py-4 text-left">Telepon</th>
-                <th class="px-6 py-4 text-left">Desa</th>
-                <th class="px-6 py-4 text-left">Lahan</th>
-                <th class="px-6 py-4 text-left">Status</th>
-                <th class="px-6 py-4 text-center">Aksi</th>
-            </tr>
-        </thead>
-        <tbody id="farmersTableBody" class="divide-y divide-slate-100">
-            @foreach($farmers as $farmer)
-                @include('dashboard.farmers.partials.farmer-row', ['farmer' => $farmer])
-            @endforeach
-        </tbody>
-    </table>
+    <!-- Tabs -->
+    <div class="flex border-b border-gray-200 mb-6">
+        <button id="tab-petani" class="tab-btn active px-6 py-3 font-semibold text-sm border-b-2 border-emerald-600 text-emerald-600 focus:outline-none">
+            Petani Biasa
+        </button>
+        <button id="tab-kelompok" class="tab-btn px-6 py-3 font-semibold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700 focus:outline-none">
+            Kelompok Tani / Distributor
+        </button>
+    </div>
+
+    <!-- Table Petani -->
+    <div id="content-petani" class="tab-content">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] tracking-wider font-semibold border-b border-slate-100">
+                    <tr>
+                        <th class="px-6 py-4 text-left">Nama</th>
+                        <th class="px-6 py-4 text-left">NIK</th>
+                        <th class="px-6 py-4 text-left">Telepon</th>
+                        <th class="px-6 py-4 text-left">Desa</th>
+                        <th class="px-6 py-4 text-left">Kelompok Tani</th>
+                        <th class="px-6 py-4 text-left">Lahan</th>
+                        <th class="px-6 py-4 text-left">Status</th>
+                        <th class="px-6 py-4 text-center">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="petaniTableBody" class="divide-y divide-slate-100">
+                    @foreach($petani as $farmer)
+                        @include('dashboard.farmers.partials.farmer-row', ['farmer' => $farmer])
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Table Kelompok Tani -->
+    <div id="content-kelompok" class="tab-content hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] tracking-wider font-semibold border-b border-slate-100">
+                    <tr>
+                        <th class="px-6 py-4 text-left">Nama Pendaftar</th>
+                        <th class="px-6 py-4 text-left">Nama Kios / Distributor</th>
+                        <th class="px-6 py-4 text-left">NIK</th>
+                        <th class="px-6 py-4 text-left">Telepon</th>
+                        <th class="px-6 py-4 text-left">Desa Operasional</th>
+                        <th class="px-6 py-4 text-left">Total Anggota</th>
+                        <th class="px-6 py-4 text-left">Status</th>
+                        <th class="px-6 py-4 text-center">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="kelompokTableBody" class="divide-y divide-slate-100">
+                    @foreach($kelompokTani as $farmer)
+                        @include('dashboard.farmers.partials.farmer-row', ['farmer' => $farmer, 'isKelompok' => true])
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
 </div>
 
 <!-- Modal Perizinan & Berkas -->
@@ -164,7 +206,33 @@
 </div>
 
 <script>
-    let allFarmers = @json($farmers);
+    let allFarmers = [...@json($petani), ...@json($kelompokTani)];
+
+    // Tab logic
+    document.getElementById('tab-petani').addEventListener('click', function() {
+        this.classList.add('border-emerald-600', 'text-emerald-600');
+        this.classList.remove('border-transparent', 'text-gray-500');
+        
+        const tabKelompok = document.getElementById('tab-kelompok');
+        tabKelompok.classList.remove('border-emerald-600', 'text-emerald-600');
+        tabKelompok.classList.add('border-transparent', 'text-gray-500');
+        
+        document.getElementById('content-petani').classList.remove('hidden');
+        document.getElementById('content-kelompok').classList.add('hidden');
+    });
+
+    document.getElementById('tab-kelompok').addEventListener('click', function() {
+        this.classList.add('border-emerald-600', 'text-emerald-600');
+        this.classList.remove('border-transparent', 'text-gray-500');
+        
+        const tabPetani = document.getElementById('tab-petani');
+        tabPetani.classList.remove('border-emerald-600', 'text-emerald-600');
+        tabPetani.classList.add('border-transparent', 'text-gray-500');
+        
+        document.getElementById('content-kelompok').classList.remove('hidden');
+        document.getElementById('content-petani').classList.add('hidden');
+    });
+
 
     function toggleModal(modalId, show) {
         const modal = document.getElementById(modalId);
@@ -295,10 +363,13 @@
             photoHtml = `<div class="w-8 h-8 rounded-full bg-green-100 text-green-700 flex items-center justify-center font-bold">${farmer.name.charAt(0).toUpperCase()}</div>`;
         }
 
+        let kelompokTaniBadge = farmer.user_type === 'kelompok_tani' ? '<span class="absolute -bottom-1.5 -right-1.5 w-5 h-5 bg-emerald-500 border-2 border-white rounded-full flex items-center justify-center text-[7px] font-bold text-white shadow-sm" title="Kelompok Tani">KT</span>' : '';
+        let finalPhotoHtml = `<div class="relative inline-block shrink-0">${photoHtml}${kelompokTaniBadge}</div>`;
+
         return `
             <tr class="farmer-row hover:bg-gray-50" data-name="${farmer.name.toLowerCase()}" data-district="${(farmer.village || '').toLowerCase()}" data-id="${farmer.id}">
                 <td class="px-6 py-4 flex items-center gap-3">
-                    ${photoHtml}
+                    ${finalPhotoHtml}
                     <span class="font-medium text-gray-900">${farmer.name}</span>
                 </td>
                 <td class="px-6 py-4 text-gray-600">${farmer.nik || '-'}</td>
@@ -308,7 +379,7 @@
                 </td>
                 <td class="px-6 py-4 font-semibold">${area} Ha</td>
                 <td class="px-6 py-4">
-                    <span class="bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-full text-xs font-semibold">${farmer.farmer_type === 'penggarap' ? 'Petani Penggarap' : 'Pemilik Lahan'}</span>
+                    <span class="bg-indigo-50 text-indigo-700 border border-indigo-200 px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap inline-flex">${farmer.farmer_type === 'penggarap' ? 'Petani Penggarap' : 'Pemilik Lahan'}</span>
                 </td>
                 <td class="px-6 py-4">
                     <div class="flex justify-center items-center gap-2">

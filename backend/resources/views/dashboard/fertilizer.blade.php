@@ -4,25 +4,19 @@
 @section('title', 'Distribusi Pupuk')
 
 @push('styles')
-    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
     <style>
-        .select2-container--default .select2-selection--single {
+        .select-custom {
             border: 1px solid #d1d5db;
             border-radius: 12px;
             height: 48px;
             padding: 8px 12px;
-            display: flex;
-            align-items: center;
+            width: 100%;
             background-color: #FDFCF8;
+            outline: none;
         }
-        .select2-container--default .select2-selection--single .select2-selection__arrow {
-            height: 48px;
-        }
-        .select2-container--default .select2-selection--single .select2-selection__rendered {
-            line-height: 32px;
-        }
-        .select2-dropdown {
-            border-radius: 12px;
+        .select-custom:focus {
+            border-color: #0A5C34;
+            box-shadow: 0 0 0 2px rgba(10, 92, 52, 0.2);
         }
     </style>
 @endpush
@@ -30,396 +24,213 @@
 @section('content')
 <x-page-banner
     title="Distribusi Pupuk"
-    subtitle="Kelola jadwal pupuk petani dan rekomendasi pembagian pestisida gratis"
+    subtitle="Kelola dan pantau status penyaluran pupuk berdasarkan laporan kelompok tani"
     image="complementary.webp"
 />
 
-
-
-<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+<div class="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-6">
     <div class="bg-white rounded-xl shadow-sm p-5 border-l-4 border-[#0A5C34]">
-        <p class="text-sm text-gray-500">Total Jadwal</p>
-        <p class="text-3xl font-bold text-hijau-utama">{{ $schedules->count() }}</p>
+        <p class="text-sm text-gray-500">Total Desa Terdampak</p>
+        <p class="text-3xl font-bold text-hijau-utama">{{ $totalDesaTerdampak }}</p>
     </div>
     <div class="bg-white rounded-xl shadow-sm p-5 border-l-4 border-[#F2C230]">
-        <p class="text-sm text-gray-500">Menunggu Distribusi</p>
-        <p class="text-3xl font-bold text-hijau-utama">{{ $schedules->where('status', 'pending')->count() }}</p>
+        <p class="text-sm text-gray-500">Laporan Kelompok Tani</p>
+        <p class="text-3xl font-bold text-hijau-utama">{{ $laporanKelompokTani }}</p>
     </div>
     <div class="bg-white rounded-xl shadow-sm p-5 border-l-4 border-[#63A52F]">
-        <p class="text-sm text-gray-500">Total Pupuk (kg)</p>
-        <p class="text-3xl font-bold text-hijau-utama">{{ number_format($schedules->sum('amount_kg'), 0) }}</p>
+        <p class="text-sm text-gray-500">Desa Pelapor Tertinggi</p>
+        <p class="text-xl font-bold text-hijau-utama truncate mt-2" title="{{ $desaTertinggiName }}">{{ $desaTertinggiName }}</p>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm p-5 border-l-4 border-[#0A5C34]">
+        <p class="text-sm text-gray-500">Rata-rata Fase Pertanian</p>
+        @if($rataFaseText !== '-')
+            <p class="text-xl font-bold text-hijau-utama mt-2 truncate" title="{{ $rataFaseText }} {{ $rataFasePersen }}%">
+                {{ $rataFaseText }} 
+                <span class="text-base text-gray-400 font-semibold ml-1">{{ $rataFasePersen }}%</span>
+            </p>
+        @else
+            <p class="text-xl font-bold text-hijau-utama mt-2">-</p>
+        @endif
     </div>
 </div>
 
 <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-slate-100 mb-6">
     <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
-        <h2 class="font-bold text-hijau-utama text-2xl">Jadwal Distribusi Pupuk</h2>
-        <button onclick="toggleModal('modalTambah', true)" class="bg-green-100 text-hijau-utama px-5 py-2 rounded-full font-semibold hover:bg-green-200 transition flex items-center gap-2">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
-            Tambah Jadwal
-        </button>
+        <h2 class="font-bold text-hijau-utama text-2xl">Status Distribusi Pupuk</h2>
     </div>
-    @if(isset($growingPlantings) && $growingPlantings->count() > 0)
-        <div class="p-6 bg-emerald-50/40 border-b border-emerald-100/80">
-            <h3 class="font-bold text-emerald-800 text-sm mb-3">
-                Rekomendasi Distribusi Pupuk Segera (Fase Pertumbuhan)
-            </h3>
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                @foreach($growingPlantings as $p)
-                    <div class="bg-white rounded-xl border border-emerald-100 p-4 flex justify-between items-center shadow-sm">
-                        <div>
-                            <p class="font-bold text-sm text-slate-800">{{ $p->user->name ?? 'Petani' }}</p>
-                            <p class="text-xs text-slate-500 mt-0.5">Lahan: {{ $p->location_name }} ({{ number_format($p->area_hectares, 1) }} Ha)</p>
-                            <p class="text-xs text-slate-400 mt-0.5">Desa {{ $p->user->village ?? '-' }}, Kec. {{ $p->user->district ?? '-' }}</p>
-                        </div>
-                        <button onclick="quickScheduleFertilizer({{ $p->user_id }}, '{{ addslashes($p->user->name ?? 'Petani') }}', {{ $p->area_hectares }})" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-3.5 py-2 rounded-full shadow-sm transition active:scale-95">
-                            Jadwalkan
-                        </button>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-    @endif
+    
     <div class="overflow-x-auto">
         <table class="w-full text-sm">
-            <thead class="bg-gray-50 text-gray-600">
+            <thead class="bg-gray-50 text-gray-600 border-b border-gray-100">
                 <tr>
-                    <th class="text-left px-6 py-3 font-semibold">Petani</th>
-                    <th class="text-left px-6 py-3 font-semibold">Jenis Pupuk</th>
-                    <th class="text-left px-6 py-3 font-semibold">Jumlah</th>
-                    <th class="text-left px-6 py-3 font-semibold">Jadwal</th>
-                    <th class="text-left px-6 py-3 font-semibold">Metode</th>
-                    <th class="text-left px-6 py-3 font-semibold">Petugas</th>
-                    <th class="text-left px-6 py-3 font-semibold">Status</th>
-                    <th class="text-center px-6 py-3 font-semibold">Aksi</th>
+                    <th class="text-left px-6 py-4 font-semibold">Nama Desa</th>
+                    <th class="text-left px-6 py-4 font-semibold">Nama Petani</th>
+                    <th class="text-left px-6 py-4 font-semibold">Nama Kelompok Tani</th>
+                    <th class="text-left px-6 py-4 font-semibold">Fase Pertumbuhan</th>
+                    <th class="text-left px-6 py-4 font-semibold">Status</th>
+                    <th class="text-center px-6 py-4 font-semibold">Aksi</th>
                 </tr>
             </thead>
-            <tbody id="scheduleTableBody">
-                @forelse($schedules as $schedule)
-                    <tr class="border-t border-gray-50 hover:bg-green-50/30 transition">
-                        <td class="px-6 py-4 font-medium text-gray-800">{{ $schedule->user->name ?? '-' }}</td>
-                        <td class="px-6 py-4 text-gray-600">{{ $schedule->fertilizer_type }}</td>
-                        <td class="px-6 py-4 font-semibold text-hijau-utama">{{ number_format($schedule->amount_kg, 1) }} kg</td>
-                        <td class="px-6 py-4 text-gray-600">{{ $schedule->scheduled_date?->format('d M Y') }}</td>
+            <tbody id="distributionTableBody">
+                @forelse($plantings as $planting)
+                    <tr class="border-b border-gray-50 hover:bg-green-50/30 transition">
+                        <td class="px-6 py-4 font-medium text-gray-800">{{ $planting->location_name }}</td>
+                        <td class="px-6 py-4 text-gray-600">{{ $planting->user->name ?? '-' }}</td>
+                        <td class="px-6 py-4 text-gray-600" id="group-text-{{ $planting->id }}">{{ $planting->user->farmer_group ?? '-' }}</td>
                         <td class="px-6 py-4 text-gray-600">
-                            @php
-                                $methodLabels = ['delivered' => 'Diantar Petugas', 'pickup' => 'Ambil di Gudang', 'kios' => 'Kios Tani'];
-                            @endphp
-                            {{ $methodLabels[$schedule->delivery_method] ?? $schedule->delivery_method }}
+                            @if($planting->status == 'growing')
+                                Pertumbuhan
+                            @elseif($planting->status == 'planned')
+                                Perencanaan
+                            @elseif($planting->status == 'harvested')
+                                Panen
+                            @else
+                                {{ ucfirst($planting->status) }}
+                            @endif
                         </td>
-                        <td class="px-6 py-4 text-gray-600">{{ $schedule->officer_in_charge ?? '-' }}</td>
-                        <td class="px-6 py-4">
+                        <td class="px-6 py-4" id="status-container-{{ $planting->id }}">
                             @php
-                                $statusColors = ['scheduled' => 'bg-blue-100 text-blue-700', 'pending' => 'bg-yellow-100 text-yellow-700', 'applied' => 'bg-green-100 text-green-700', 'cancelled' => 'bg-red-100 text-red-700'];
-                                $statusLabels = ['scheduled' => 'Terjadwal', 'pending' => 'Menunggu', 'applied' => 'Diterapkan', 'cancelled' => 'Dibatalkan'];
+                                $statusColors = [
+                                    'Normal' => 'bg-gray-100 text-gray-700 border-gray-200',
+                                    'Perlu Monitoring' => 'bg-yellow-100 text-yellow-700 border-yellow-200',
+                                    'Dalam Koordinasi' => 'bg-blue-100 text-blue-700 border-blue-200',
+                                    'Tahap Penyaluran' => 'bg-purple-100 text-purple-700 border-purple-200',
+                                    'Monitoring Selesai' => 'bg-emerald-100 text-emerald-700 border-emerald-200',
+                                ];
+                                $currentStatus = $planting->fertilizer_status ?? 'Normal';
+                                $colorClass = $statusColors[$currentStatus] ?? 'bg-gray-100 text-gray-700 border-gray-200';
                             @endphp
-                            <span class="text-xs font-semibold px-2.5 py-1 rounded-full {{ $statusColors[$schedule->status] ?? 'bg-gray-100 text-gray-700' }}">
-                                {{ $statusLabels[$schedule->status] ?? ucfirst($schedule->status) }}
+                            <span class="text-xs font-semibold px-3 py-1 rounded-full border {{ $colorClass }}">
+                                {{ $currentStatus }}
                             </span>
                         </td>
                         <td class="px-6 py-4 text-center">
-                            <button onclick="sendNotification({{ $schedule->id }})" class="bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-xs font-bold px-3.5 py-1.5 rounded-full transition active:scale-95">
-                                Kirim Notif
+                            <button onclick="editFertilizerStatus({{ $planting->id }}, '{{ addslashes($planting->user->farmer_group ?? '') }}', '{{ addslashes($planting->fertilizer_status ?? 'Normal') }}')" class="bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-xs font-bold px-4 py-2 rounded-full transition active:scale-95 inline-flex items-center gap-1.5">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                                Edit
                             </button>
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8"><x-empty-state message="Belum ada jadwal distribusi pupuk" /></td></tr>
+                    <tr><td colspan="6"><x-empty-state message="Tidak ada data lahan dalam fase pertumbuhan." /></td></tr>
                 @endforelse
             </tbody>
         </table>
     </div>
 </div>
 
-<div id="modalTambah" class="hidden fixed inset-0 z-50 bg-black bg-opacity-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-xl p-6 w-full max-w-3xl max-h-[90vh] overflow-y-auto">
-        <div class="flex justify-between items-center mb-1">
-            <div class="flex items-center gap-3">
-                <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
-                    <svg class="w-6 h-6 text-hijau-utama" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0a9 9 0 0118 0z"></path></svg>
-                </div>
-                <div>
-                    <h2 class="text-2xl font-bold text-gray-800">Jadwalkan Distribusi Pupuk</h2>
-                    <p class="text-gray-500">Buat jadwal baru untuk distribusi pupuk bersubsidi ke petani.</p>
-                </div>
-            </div>
-            <button type="button" onclick="toggleModal('modalTambah', false)" class="text-gray-400 hover:text-gray-600">
-                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+<!-- Modal Edit Status -->
+<div id="modalEdit" class="hidden fixed inset-0 z-50 bg-black bg-opacity-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-gray-800">Edit Distribusi Pupuk</h2>
+            <button type="button" onclick="toggleModal('modalEdit', false)" class="text-gray-400 hover:text-gray-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
             </button>
         </div>
 
-        <form id="storeScheduleForm" class="mt-6">
+        <form id="editStatusForm">
             @csrf
-            <div class="mb-6">
-                <h3 class="text-sm font-bold text-hijau-utama mb-4 tracking-widest uppercase">Penerima & Pupuk</h3>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-base font-medium text-gray-700 mb-2">Petani Penerima <span class="text-red-500">*</span></label>
-                        <select name="user_id" id="schedule_user_id" required class="w-full">
-                            <option value="">Pilih petani</option>
-                            @php
-                                $groupedFarmers = $farmers->groupBy('village');
-                            @endphp
-                            @foreach($groupedFarmers as $village => $farmersByVillage)
-                                <optgroup label="{{ $village }} - {{ $farmersByVillage->first()->district }}">
-                                    @foreach($farmersByVillage as $farmer)
-                                        <option value="{{ $farmer->id }}">{{ $farmer->name }} - {{ $village }} - {{ $farmer->district }}</option>
-                                    @endforeach
-                                </optgroup>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-base font-medium text-gray-700 mb-2">Jenis Pupuk <span class="text-red-500">*</span></label>
-                        <select name="fertilizer_type" id="schedule_fertilizer_type" required class="w-full border border-gray-300 p-3 rounded-xl focus:ring-2 focus:ring-hijau-utama focus:border-hijau-utama outline-none bg-[#FDFCF8]">
-                            <option value="Urea">Urea</option>
-                            <option value="SP-36">SP-36</option>
-                            <option value="ZA">ZA</option>
-                            <option value="NPK">NPK</option>
-                            <option value="Organik">Organik</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-base font-medium text-gray-700 mb-2">Jumlah (kg) <span class="text-red-500">*</span></label>
-                        <input type="number" step="0.01" name="amount_kg" id="schedule_amount_kg" placeholder="150" required class="w-full border border-gray-300 p-3 rounded-xl focus:ring-2 focus:ring-hijau-utama focus:border-hijau-utama outline-none bg-[#FDFCF8]">
-                    </div>
-                    <div>
-                        <label class="block text-base font-medium text-gray-700 mb-2">Prioritas <span class="text-red-500">*</span></label>
-                        <select name="priority" id="schedule_priority" required class="w-full border border-gray-300 p-3 rounded-xl focus:ring-2 focus:ring-hijau-utama focus:border-hijau-utama outline-none bg-[#FDFCF8]">
-                            <option value="low">Rendah</option>
-                            <option value="normal" selected>Normal</option>
-                            <option value="high">Tinggi</option>
-                        </select>
-                    </div>
-                </div>
+            <input type="hidden" id="edit_planting_id">
+            
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">Nama Kelompok Tani</label>
+                <input type="text" id="edit_farmer_group" name="farmer_group" placeholder="Misal: Tani Makmur" class="w-full border border-gray-300 p-3 rounded-xl focus:ring-2 focus:ring-hijau-utama focus:border-hijau-utama outline-none bg-[#FDFCF8]">
             </div>
 
             <div class="mb-6">
-                <h3 class="text-sm font-bold text-hijau-utama mb-4 tracking-widest uppercase">Jadwal & Distribusi</h3>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div>
-                        <label class="block text-base font-medium text-gray-700 mb-2">Tanggal Distribusi <span class="text-red-500">*</span></label>
-                        <input type="date" name="scheduled_date" id="schedule_scheduled_date" required class="w-full border border-gray-300 p-3 rounded-xl focus:ring-2 focus:ring-hijau-utama focus:border-hijau-utama outline-none bg-[#FDFCF8]">
-                    </div>
-                    <div>
-                        <label class="block text-base font-medium text-gray-700 mb-2">Metode Pengiriman <span class="text-red-500">*</span></label>
-                        <select name="delivery_method" id="schedule_delivery_method" required class="w-full border border-gray-300 p-3 rounded-xl focus:ring-2 focus:ring-hijau-utama focus:border-hijau-utama outline-none bg-[#FDFCF8]">
-                            <option value="delivered" selected>Diantar Petugas</option>
-                            <option value="pickup">Ambil di Gudang</option>
-                            <option value="kios">Kios Tani</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-base font-medium text-gray-700 mb-2">Status Awal <span class="text-red-500">*</span></label>
-                        <select name="status" id="schedule_status" required class="w-full border border-gray-300 p-3 rounded-xl focus:ring-2 focus:ring-hijau-utama focus:border-hijau-utama outline-none bg-[#FDFCF8]">
-                            <option value="scheduled" selected>Terjadwal</option>
-                            <option value="pending">Menunggu</option>
-                            <option value="applied">Diterapkan</option>
-                            <option value="cancelled">Dibatalkan</option>
-                        </select>
-                    </div>
-                </div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Status Distribusi <span class="text-red-500">*</span></label>
+                <select id="edit_fertilizer_status" name="fertilizer_status" required class="select-custom">
+                    <option value="Normal">Normal</option>
+                    <option value="Perlu Monitoring">Perlu Monitoring</option>
+                    <option value="Dalam Koordinasi">Dalam Koordinasi</option>
+                    <option value="Tahap Penyaluran">Tahap Penyaluran</option>
+                    <option value="Monitoring Selesai">Monitoring Selesai</option>
+                </select>
             </div>
 
-            <div class="mb-6">
-                <label class="block text-base font-medium text-gray-700 mb-2">Petugas Penanggung Jawab <span class="text-red-500">*</span></label>
-                <input type="text" name="officer_in_charge" id="schedule_officer_in_charge" placeholder="Nama petugas distribusi" required class="w-full border border-gray-300 p-3 rounded-xl focus:ring-2 focus:ring-hijau-utama focus:border-hijau-utama outline-none bg-[#FDFCF8]">
-            </div>
-
-            <div class="mb-6">
-                <label class="block text-base font-medium text-gray-700 mb-2">Catatan (opsional)</label>
-                <textarea name="notes" id="schedule_notes" placeholder="Catatan tambahan, misal: kondisi gudang, instruksi khusus..." class="w-full border border-gray-300 p-3 rounded-xl focus:ring-2 focus:ring-hijau-utama focus:border-hijau-utama outline-none bg-[#FDFCF8] h-24"></textarea>
-            </div>
-
-            <div class="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-200">
-                <button type="button" onclick="toggleModal('modalTambah', false)" class="px-6 py-2.5 bg-white border border-gray-300 rounded-full text-gray-700 font-medium hover:bg-gray-50 transition-colors">Batal</button>
-                <button type="submit" class="px-6 py-2.5 bg-hijau-utama text-white rounded-full font-medium hover:bg-green-800 transition-colors">Simpan Jadwal</button>
+            <div class="flex justify-end gap-3 mt-2">
+                <button type="button" onclick="toggleModal('modalEdit', false)" class="px-5 py-2.5 bg-white border border-gray-300 rounded-full text-gray-700 font-medium hover:bg-gray-50 transition-colors">Batal</button>
+                <button type="submit" class="px-5 py-2.5 bg-hijau-utama text-white rounded-full font-medium hover:bg-green-800 transition-colors">Simpan Perubahan</button>
             </div>
         </form>
     </div>
 </div>
 
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
-    let allFarmers = @json($farmers);
-    let allPlantings = @json($plantings);
-
     function toggleModal(modalId, show) {
         const modal = document.getElementById(modalId);
         if (show) {
             modal.classList.remove('hidden');
-            $(document).ready(function() {
-                $('#schedule_user_id').select2({
-                    placeholder: 'Pilih petani',
-                    dropdownParent: $('#modalTambah'),
-                    width: '100%',
-                    matcher: function(params, data) {
-                        if ($.trim(params.term) === '') {
-                            return data;
-                        }
-                        if (data.text.toLowerCase().indexOf(params.term.toLowerCase()) > -1) {
-                            return data;
-                        }
-                        if (data.children) {
-                            let children = [];
-                            $.each(data.children, function (idx, child) {
-                                if (child.text.toLowerCase().indexOf(params.term.toLowerCase()) > -1) {
-                                    children.push(child);
-                                }
-                            });
-                            if (children.length) {
-                                let modifiedData = $.extend({}, data, true);
-                                modifiedData.children = children;
-                                return modifiedData;
-                            }
-                        }
-                        return null;
-                    }
-                });
-            });
         } else {
             modal.classList.add('hidden');
-            $('#schedule_user_id').select2('destroy');
         }
     }
 
-    function renderScheduleRow(schedule) {
-        const statusColors = {
-            'scheduled': 'bg-blue-100 text-blue-700',
-            'pending': 'bg-yellow-100 text-yellow-700',
-            'applied': 'bg-green-100 text-green-700',
-            'cancelled': 'bg-red-100 text-red-700'
-        };
-        const statusLabels = {
-            'scheduled': 'Terjadwal',
-            'pending': 'Menunggu',
-            'applied': 'Diterapkan',
-            'cancelled': 'Dibatalkan'
-        };
-        const methodLabels = {
-            'delivered': 'Diantar Petugas',
-            'pickup': 'Ambil di Gudang',
-            'kios': 'Kios Tani'
-        };
-
-        const farmer = allFarmers.find(f => f.id === schedule.user_id);
-
-        return `
-            <tr class="border-t border-gray-50 hover:bg-green-50/30 transition">
-                <td class="px-6 py-4 font-medium text-gray-800">${farmer ? farmer.name : '-'}</td>
-                <td class="px-6 py-4 text-gray-600">${schedule.fertilizer_type}</td>
-                <td class="px-6 py-4 font-semibold text-hijau-utama">${parseFloat(schedule.amount_kg).toFixed(1)} kg</td>
-                <td class="px-6 py-4 text-gray-600">${new Date(schedule.scheduled_date).toLocaleDateString('id-ID', {day:'numeric', month:'short', year:'numeric'})}</td>
-                <td class="px-6 py-4 text-gray-600">${methodLabels[schedule.delivery_method] || schedule.delivery_method}</td>
-                <td class="px-6 py-4 text-gray-600">${schedule.officer_in_charge || '-'}</td>
-                <td class="px-6 py-4">
-                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${statusColors[schedule.status] || 'bg-gray-100 text-gray-700' }">
-                        ${statusLabels[schedule.status] || schedule.status}
-                    </span>
-                </td>
-                <td class="px-6 py-4 text-center">
-                    <button onclick="sendNotification(${schedule.id})" class="bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-xs font-bold px-3.5 py-1.5 rounded-full transition active:scale-95">
-                        Kirim Notif
-                    </button>
-                </td>
-            </tr>
-        `;
+    function editFertilizerStatus(plantingId, farmerGroup, status) {
+        document.getElementById('edit_planting_id').value = plantingId;
+        document.getElementById('edit_farmer_group').value = farmerGroup;
+        document.getElementById('edit_fertilizer_status').value = status || 'Normal';
+        
+        toggleModal('modalEdit', true);
     }
 
-    document.getElementById('storeScheduleForm').addEventListener('submit', async function(e) {
+    document.getElementById('editStatusForm').addEventListener('submit', async function(e) {
         e.preventDefault();
 
-        const formData = new FormData(this);
+        const plantingId = document.getElementById('edit_planting_id').value;
+        const farmerGroup = document.getElementById('edit_farmer_group').value;
+        const fertilizerStatus = document.getElementById('edit_fertilizer_status').value;
+        const csrfToken = document.querySelector('input[name="_token"]').value;
 
         try {
-            const response = await fetch('{{ route('dashboard.fertilizer.store') }}', {
+            const response = await fetch(`/dashboard/fertilizer/update/${plantingId}`, {
                 method: 'POST',
                 headers: {
-                    'X-CSRF-TOKEN': document.querySelector('input[name="_token"]').value,
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
                     'Accept': 'application/json'
                 },
-                body: formData
+                body: JSON.stringify({
+                    farmer_group: farmerGroup,
+                    fertilizer_status: fertilizerStatus
+                })
             });
 
             const data = await response.json();
 
             if (data.success) {
-                alert(data.message);
-                const scheduleData = {
-                    id: Date.now(),
-                    ...Object.fromEntries(formData.entries()),
-                    user_id: parseInt(formData.get('user_id')),
-                    amount_kg: parseFloat(formData.get('amount_kg')),
-                    scheduled_date: formData.get('scheduled_date')
+                // Update UI without reload
+                document.getElementById(`group-text-${plantingId}`).innerText = farmerGroup || '-';
+                
+                const statusColors = {
+                    'Normal': 'bg-gray-100 text-gray-700 border-gray-200',
+                    'Perlu Monitoring': 'bg-yellow-100 text-yellow-700 border-yellow-200',
+                    'Dalam Koordinasi': 'bg-blue-100 text-blue-700 border-blue-200',
+                    'Tahap Penyaluran': 'bg-purple-100 text-purple-700 border-purple-200',
+                    'Monitoring Selesai': 'bg-emerald-100 text-emerald-700 border-emerald-200',
                 };
-                const tableBody = document.getElementById('scheduleTableBody');
-                const emptyRow = tableBody.querySelector('td[colspan="8"]');
-                if (emptyRow) {
-                    emptyRow.parentElement.remove();
-                }
-                tableBody.insertAdjacentHTML('afterbegin', renderScheduleRow(scheduleData));
+                
+                const colorClass = statusColors[fertilizerStatus] || 'bg-gray-100 text-gray-700 border-gray-200';
+                
+                document.getElementById(`status-container-${plantingId}`).innerHTML = `
+                    <span class="text-xs font-semibold px-3 py-1 rounded-full border ${colorClass}">
+                        ${fertilizerStatus}
+                    </span>
+                `;
 
-                this.reset();
-                toggleModal('modalTambah', false);
-                window.location.reload();
+                // Update the onclick event handler to pass new values
+                const btn = document.getElementById(`status-container-${plantingId}`).nextElementSibling.querySelector('button');
+                btn.setAttribute('onclick', `editFertilizerStatus(${plantingId}, '${farmerGroup.replace(/'/g, "\\'")}', '${fertilizerStatus}')`);
+
+                toggleModal('modalEdit', false);
+            } else {
+                alert('Gagal menyimpan perubahan.');
             }
         } catch (error) {
             console.error('Error:', error);
-            alert('Gagal menyimpan jadwal distribusi pupuk!');
+            alert('Terjadi kesalahan jaringan!');
         }
     });
-
-    function sendNotification(scheduleId) {
-        if (!confirm('Kirim notifikasi jadwal pupuk ini ke petani?')) return;
-
-        fetch('/dashboard/fertilizer-schedules/' + scheduleId + '/notify', {
-            method: 'POST',
-            headers: {
-                'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-            }
-        }).then(res => res.json())
-        .then(data => {
-            if (data.success) {
-                alert(data.message);
-            } else {
-                alert('Gagal mengirim notifikasi.');
-            }
-        }).catch(err => {
-            console.error(err);
-            alert('Terjadi kesalahan jaringan.');
-        });
-    }
-
-    function quickScheduleFertilizer(userId, farmerName, area) {
-        // Toggle the modal
-        toggleModal('modalTambah', true);
-        
-        // Pre-fill fields
-        $('#schedule_user_id').val(userId).trigger('change');
-        $('#schedule_fertilizer_type').val('Urea');
-        
-        // Calculate recommended amount (e.g. 150 kg per Hectare)
-        let recommendedAmount = Math.round(area * 150);
-        $('#schedule_amount_kg').val(recommendedAmount);
-        
-        $('#schedule_priority').val('high');
-        
-        // Default scheduled date = today + 3 days
-        let targetDate = new Date();
-        targetDate.setDate(targetDate.getDate() + 3);
-        let dateStr = targetDate.toISOString().split('T')[0];
-        $('#schedule_scheduled_date').val(dateStr);
-        
-        $('#schedule_officer_in_charge').val('Tim Distribusi Lapangan');
-        $('#schedule_status').val('scheduled');
-        $('#schedule_notes').val('Jadwal dibuat otomatis karena lahan memasuki fase pertumbuhan.');
-    }
-
-    function distributePesticide(villageName) {
-        alert('Bantuan Pestisida Nabati Gratis berhasil diproses untuk didistribusikan ke petani di Desa ' + villageName + '. Notifikasi telah dikirimkan ke dinas cabang setempat.');
-    }
 </script>
 @endsection

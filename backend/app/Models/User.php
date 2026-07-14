@@ -23,6 +23,7 @@ class User extends Authenticatable
         'password',
         'user_type',
         'farmer_type',
+        'farmer_group',
         'nik',      
         'phone',
         'address',

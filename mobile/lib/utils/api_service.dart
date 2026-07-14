@@ -41,6 +41,7 @@ class ApiService {
         await prefs.setString('auth_token', data['data']['token']);
         await prefs.setInt('user_id', data['data']['user']['id']);
         await prefs.setString('user_name', data['data']['user']['name']);
+        await prefs.setString('user_type', data['data']['user']['user_type'] ?? 'petani');
         await prefs.setString('user_nik', data['data']['user']['nik'] ?? '-');
         await prefs.setString('user_phone', data['data']['user']['phone'] ?? '-');
         await prefs.setString('user_village', data['data']['user']['village'] ?? '-');
@@ -73,10 +74,10 @@ class ApiService {
       request.headers.addAll({'Accept': 'application/json'});
 
       for (var entry in data.entries) {
-        if (entry.key == 'profile_photo' && entry.value != null) {
+        if ((entry.key == 'profile_photo' || entry.key == 'ktp_photo') && entry.value != null) {
           final photoData = entry.value as Map<String, dynamic>;
           request.files.add(http.MultipartFile.fromBytes(
-            'profile_photo',
+            entry.key,
             photoData['bytes'],
             filename: photoData['filename'],
           ));
@@ -99,6 +100,24 @@ class ApiService {
         return {'success': true, 'message': responseData['message'] ?? 'Pendaftaran berhasil'};
       } else {
         return {'success': false, 'message': responseData['message'] ?? 'Pendaftaran gagal'};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Koneksi bermasalah: $e'};
+    }
+  }
+
+  static Future<Map<String, dynamic>> getFarmerGroups() async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/farmer-groups'),
+        headers: {'Accept': 'application/json'},
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return {'success': true, 'data': data['data']};
+      } else {
+        return {'success': false, 'message': 'Gagal mengambil data kelompok tani'};
       }
     } catch (e) {
       return {'success': false, 'message': 'Koneksi bermasalah: $e'};

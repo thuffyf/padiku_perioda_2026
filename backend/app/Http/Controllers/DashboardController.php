@@ -280,26 +280,47 @@ class DashboardController extends Controller
 
     public function farmers(Request $request)
     {
-        $query = User::where('user_type', 'petani')
+        $queryPetani = User::where('user_type', 'petani')
             ->with(['plantings'])
             ->withSum('plantings', 'area_hectares');
 
+        $queryKelompok = User::where('user_type', 'kelompok_tani');
+
         if ($request->has('search') && $request->search != '') {
-            $query->where('name', 'like', '%' . $request->search . '%');
+            $search = '%' . $request->search . '%';
+            $queryPetani->where(function($q) use ($search) {
+                $q->where('name', 'like', $search)
+                  ->orWhere('village', 'like', $search);
+            });
+            $queryKelompok->where(function($q) use ($search) {
+                $q->where('name', 'like', $search)
+                  ->orWhere('farmer_group', 'like', $search)
+                  ->orWhere('village', 'like', $search);
+            });
         }
 
-        $farmers = $query->orderByRaw("FIELD(status, 'pending', 'approved', 'rejected')")
+        $petani = $queryPetani->orderByRaw("FIELD(status, 'pending', 'approved', 'rejected')")
             ->orderBy('name')
             ->get();
 
-        $totalFarmersCount = User::where('user_type', 'petani')->count();
+        $kelompokTani = $queryKelompok->orderByRaw("FIELD(status, 'pending', 'approved', 'rejected')")
+            ->orderBy('name')
+            ->get();
 
-        return view('dashboard.farmers', compact('farmers', 'totalFarmersCount'));
+        foreach ($kelompokTani as $kt) {
+            $kt->total_anggota = User::where('user_type', 'petani')
+                ->where('farmer_group', $kt->name)
+                ->count();
+        }
+
+        $totalFarmersCount = User::whereIn('user_type', ['petani', 'kelompok_tani'])->count();
+
+        return view('dashboard.farmers', compact('petani', 'kelompokTani', 'totalFarmersCount'));
     }
 
     public function approveFarmer($id)
     {
-        $farmer = User::where('user_type', 'petani')->findOrFail($id);
+        $farmer = User::whereIn('user_type', ['petani', 'kelompok_tani'])->findOrFail($id);
         $farmer->status = 'approved';
         $farmer->save();
 
@@ -308,7 +329,7 @@ class DashboardController extends Controller
 
     public function rejectFarmer($id)
     {
-        $farmer = User::where('user_type', 'petani')->findOrFail($id);
+        $farmer = User::whereIn('user_type', ['petani', 'kelompok_tani'])->findOrFail($id);
         $farmer->status = 'rejected';
         $farmer->save();
 
@@ -317,13 +338,13 @@ class DashboardController extends Controller
 
     public function editFarmer($id)
     {
-        $farmer = User::where('user_type', 'petani')->with('plantings')->findOrFail($id);
+        $farmer = User::whereIn('user_type', ['petani', 'kelompok_tani'])->with('plantings')->findOrFail($id);
         return response()->json($farmer);
     }
 
     public function updateFarmer(Request $request, $id)
     {
-        $farmer = User::where('user_type', 'petani')->findOrFail($id);
+        $farmer = User::whereIn('user_type', ['petani', 'kelompok_tani'])->findOrFail($id);
         
         $validated = $request->validate([
             'name'          => 'required|string|max:255',
@@ -350,7 +371,7 @@ class DashboardController extends Controller
                 'phone'       => $validated['phone'],
             ]);
 
-            $updatedFarmer = User::where('user_type', 'petani')
+            $updatedFarmer = User::whereIn('user_type', ['petani', 'kelompok_tani'])
                 ->with(['plantings'])
                 ->withSum('plantings', 'area_hectares')
                 ->find($farmer->id);
@@ -365,67 +386,72 @@ class DashboardController extends Controller
 
     public function fertilizer()
     {
-        $schedules = FertilizerSchedule::with(['user', 'planting'])->latest()->get();
-        $farmers = User::where('user_type', 'petani')->get();
-        $plantings = Planting::with('user')->get();
+        // Total Desa Terdampak (desa yang lahan nya status = growing)
+        $totalDesaTerdampak = Planting::where('status', 'growing')
+            ->distinct('location_name')
+            ->count('location_name');
 
-        $alertVillages = PestReport::join('plantings', 'pest_reports.planting_id', '=', 'plantings.id')
-            ->selectRaw('plantings.location_name as village, COUNT(DISTINCT pest_reports.user_id) as reporter_count')
-            ->where('pest_reports.status', '!=', 'resolved')
+        // Laporan Kelompok Tani (Hardcoded to 0 for now as requested)
+        $laporanKelompokTani = 0;
+
+        // Rata-rata Fase Pertanian (Pertumbuhan vs Siap Panen)
+        $countGrowing = Planting::where('status', 'growing')->count();
+        // Asumsi status 'harvested' untuk Siap Panen
+        $countHarvestReady = Planting::whereIn('status', ['harvested', 'harvest_ready'])->count(); 
+        
+        $totalPhase = $countGrowing + $countHarvestReady;
+        
+        $rataFaseText = '-';
+        $rataFasePersen = 0;
+
+        if ($totalPhase > 0) {
+            if ($countGrowing >= $countHarvestReady) {
+                $rataFaseText = 'Pertumbuhan';
+                $rataFasePersen = round(($countGrowing / $totalPhase) * 100);
+            } else {
+                $rataFaseText = 'Siap Panen';
+                $rataFasePersen = round(($countHarvestReady / $totalPhase) * 100);
+            }
+        }
+
+        // Desa Pelapor Tertinggi (village with most pest reports)
+        $desaPelaporTertinggi = PestReport::join('plantings', 'pest_reports.planting_id', '=', 'plantings.id')
+            ->selectRaw('plantings.location_name as village, COUNT(pest_reports.id) as report_count')
             ->groupBy('plantings.location_name')
-            ->having('reporter_count', '>=', 3)
+            ->orderBy('report_count', 'desc')
+            ->first();
+        
+        $desaTertinggiName = $desaPelaporTertinggi ? $desaPelaporTertinggi->village : '-';
+
+        // Daftar lahan untuk tabel (fokus yang growing)
+        $plantings = Planting::with('user')
+            ->where('status', 'growing')
+            ->latest()
             ->get();
 
-        $growingPlantings = Planting::where('status', 'growing')
-            ->with('user')
-            ->get()
-            ->filter(function($p) {
-                return !FertilizerSchedule::where('user_id', $p->user_id)
-                    ->whereIn('status', ['scheduled', 'pending'])
-                    ->exists();
-            });
-
-        return view('dashboard.fertilizer', compact('schedules', 'farmers', 'plantings', 'alertVillages', 'growingPlantings'));
+        return view('dashboard.fertilizer', compact('totalDesaTerdampak', 'laporanKelompokTani', 'desaTertinggiName', 'plantings', 'rataFaseText', 'rataFasePersen'));
     }
 
-    public function storeFertilizerSchedule(Request $request)
+    public function updateFertilizerStatus(Request $request, $id)
     {
         $validated = $request->validate([
-            'user_id' => 'required|exists:users,id',
-            'planting_id' => 'nullable|exists:plantings,id',
-            'fertilizer_type' => 'required|string|max:100',
-            'amount_kg' => 'required|numeric|min:0',
-            'scheduled_date' => 'required|date',
-            'priority' => 'required|in:low,normal,high',
-            'delivery_method' => 'required|in:delivered,pickup,kios',
-            'officer_in_charge' => 'required|string|max:255',
-            'notes' => 'nullable|string',
-            'status' => 'required|in:scheduled,pending,applied,cancelled',
+            'farmer_group' => 'nullable|string|max:255',
+            'fertilizer_status' => 'required|string|in:Normal,Perlu Monitoring,Dalam Koordinasi,Tahap Penyaluran,Monitoring Selesai',
         ]);
 
-        FertilizerSchedule::create($validated);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Jadwal distribusi pupuk berhasil ditambahkan!',
-        ]);
-    }
-
-    public function sendFertilizerNotification(Request $request, $id)
-    {
-        $schedule = FertilizerSchedule::with('user')->findOrFail($id);
+        $planting = Planting::with('user')->findOrFail($id);
         
-        $notification = Notification::create([
-            'user_id' => $schedule->user_id,
-            'title' => 'Jadwal Distribusi Pupuk: ' . $schedule->fertilizer_type,
-            'message' => 'Halo ' . ($schedule->user->name ?? 'Petani') . ', pupuk Anda (' . $schedule->fertilizer_type . ') sebanyak ' . number_format($schedule->amount_kg, 1) . ' kg dijadwalkan didistribusikan pada ' . ($schedule->scheduled_date ? $schedule->scheduled_date->format('d M Y') : '-') . '. Silakan bersiap.',
-            'type' => 'system',
-            'is_read' => false
-        ]);
+        $planting->fertilizer_status = $validated['fertilizer_status'];
+        $planting->save();
+
+        if ($planting->user) {
+            $planting->user->farmer_group = $validated['farmer_group'];
+            $planting->user->save();
+        }
 
         return response()->json([
             'success' => true,
-            'message' => 'Notifikasi pupuk berhasil dikirim ke petani ' . ($schedule->user->name ?? '')
+            'message' => 'Data distribusi pupuk berhasil diperbarui!'
         ]);
     }
 

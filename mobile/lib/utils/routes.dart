@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../screens/login_screen.dart';
 import '../screens/dashboard_screen.dart';
+import '../screens/kelompok/kelompok_dashboard_screen.dart';
 import '../screens/jadwal_tanam/input_jadwal_screen.dart';
 import '../screens/jadwal_tanam/kalender_tanam_screen.dart';
 import '../screens/jadwal_tanam/monitoring_fase_screen.dart';
@@ -38,6 +39,7 @@ class Routes {
   static const String login = '/login';
   static const String register = '/register';
   static const String dashboard = '/dashboard';
+  static const String kelompokDashboard = '/kelompok-dashboard';
   
   // Jadwal Tanam
   static const String inputJadwalTanam = '/jadwal-tanam/input';
@@ -89,6 +91,7 @@ class Routes {
       login: (context) => const LoginScreen(),
       register: (context) => const RegisterScreen(),
       dashboard: (context) => const DashboardScreen(),
+      kelompokDashboard: (context) => const KelompokDashboardScreen(),
       
       // Jadwal Tanam
       inputJadwalTanam: (context) => const InputJadwalTanamScreen(),

@@ -41,8 +41,7 @@ Route::middleware('auth')->group(function () {
     
     // Distribusi Pupuk
     Route::get('/dashboard/fertilizer', [DashboardController::class, 'fertilizer'])->name('dashboard.fertilizer');
-    Route::post('/dashboard/fertilizer', [DashboardController::class, 'storeFertilizerSchedule'])->name('dashboard.fertilizer.store');
-    Route::post('/dashboard/fertilizer-schedules/{id}/notify', [DashboardController::class, 'sendFertilizerNotification'])->name('dashboard.fertilizer.notify');
+    Route::post('/dashboard/fertilizer/update/{id}', [DashboardController::class, 'updateFertilizerStatus'])->name('dashboard.fertilizer.update');
     
     // Informasi & Analisis
     Route::get('/dashboard/statistics', [DashboardController::class, 'statistics'])->name('dashboard.statistics');
