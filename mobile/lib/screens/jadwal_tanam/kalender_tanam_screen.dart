@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/api_service.dart';
 
 class KalenderTanamScreen extends StatefulWidget {
   const KalenderTanamScreen({super.key});
@@ -10,11 +11,9 @@ class KalenderTanamScreen extends StatefulWidget {
 
 class _KalenderTanamScreenState extends State<KalenderTanamScreen> {
   String? _selectedLahan;
-  final List<String> _lahanOptions = [
-    'Sawah Blok A',
-    'Sawah Blok Utara',
-    'Lahan Belakang Rumah'
-  ];
+  List<String> _lahanOptions = ['Sedang memuat lahan...'];
+  bool _isLoadingLahan = true;
+  List<dynamic> _plantingsData = [];
 
   String? _selectedMetode = 'Tandur (manual)';
   final List<String> _metodeOptions = [
@@ -24,11 +23,53 @@ class _KalenderTanamScreenState extends State<KalenderTanamScreen> {
     'Mesin tanam',
   ];
 
+  String? _selectedStatus = 'Tanaman Normal';
+  final List<String> _statusOptions = [
+    'Tanaman Normal',
+    'Tanam Ulang',
+    'Gagal Tanam',
+    'Panen',
+  ];
+
   DateTime _selectedDate = DateTime(2026, 7, 10);
   final TextEditingController _varietasController = TextEditingController(text: 'Ciherang');
   final TextEditingController _luasController = TextEditingController(text: '1.0');
 
   final List<String> _days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchLahanOptions();
+  }
+
+  Future<void> _fetchLahanOptions() async {
+    final res = await ApiService.getPlantings();
+    if (res['success'] && mounted) {
+      final List<dynamic> data = res['data'];
+      final List<String> loadedLahan = [];
+      for (var p in data) {
+        if (p['location_name'] != null && p['location_name'].toString().trim().isNotEmpty) {
+          loadedLahan.add(p['location_name'].toString());
+        }
+      }
+      setState(() {
+        _plantingsData = data;
+        if (loadedLahan.isEmpty) {
+          _lahanOptions = ['Belum ada lahan'];
+        } else {
+          _lahanOptions = loadedLahan;
+        }
+        _isLoadingLahan = false;
+        if (loadedLahan.length == 1) _selectedLahan = loadedLahan[0];
+      });
+    } else if (mounted) {
+      setState(() {
+        _lahanOptions = ['Gagal memuat lahan'];
+        _isLoadingLahan = false;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -137,7 +178,7 @@ class _KalenderTanamScreenState extends State<KalenderTanamScreen> {
     );
   }
 
-  Widget _buildTextFieldWithIcon(String label, IconData icon, TextEditingController controller) {
+  Widget _buildTextFieldWithIcon(String label, IconData icon, TextEditingController controller, {bool readOnly = false}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -148,12 +189,13 @@ class _KalenderTanamScreenState extends State<KalenderTanamScreen> {
         const SizedBox(height: 8),
         TextField(
           controller: controller,
+          readOnly: readOnly,
           decoration: InputDecoration(
-            hintText: 'Masukkan $label',
+            hintText: readOnly ? '' : 'Masukkan $label',
             hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: readOnly ? Colors.grey.shade100 : Colors.white,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
             focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0A5C34), width: 1.5)),
@@ -404,13 +446,26 @@ class _KalenderTanamScreenState extends State<KalenderTanamScreen> {
                   ),
                   child: Column(
                     children: [
-                      _buildDropdownWithIcon('Pilih Lahan', Icons.landscape_rounded, _selectedLahan, _lahanOptions, (val) => setState(() => _selectedLahan = val)),
+                      _buildDropdownWithIcon('Pilih Lahan', Icons.landscape_rounded, _selectedLahan, _lahanOptions, (val) {
+                        setState(() {
+                          _selectedLahan = val;
+                          final matchingLahan = _plantingsData.firstWhere(
+                            (p) => p['location_name'].toString() == val,
+                            orElse: () => null,
+                          );
+                          if (matchingLahan != null && matchingLahan['area_hectares'] != null) {
+                            _luasController.text = matchingLahan['area_hectares'].toString();
+                          }
+                        });
+                      }),
                       const SizedBox(height: 16),
                       _buildTextFieldWithIcon('Varietas Padi', Icons.grass_rounded, _varietasController),
                       const SizedBox(height: 16),
                       _buildDropdownWithIcon('Metode Tanam', Icons.build_rounded, _selectedMetode, _metodeOptions, (val) => setState(() => _selectedMetode = val)),
                       const SizedBox(height: 16),
-                      _buildTextFieldWithIcon('Luas Lahan (Hektar)', Icons.straighten_rounded, _luasController),
+                      _buildDropdownWithIcon('Status Tanam', Icons.monitor_heart_rounded, _selectedStatus, _statusOptions, (val) => setState(() => _selectedStatus = val)),
+                      const SizedBox(height: 16),
+                      _buildTextFieldWithIcon('Luas Lahan (Hektar)', Icons.straighten_rounded, _luasController, readOnly: true),
                       
                       const SizedBox(height: 16),
                       SizedBox(

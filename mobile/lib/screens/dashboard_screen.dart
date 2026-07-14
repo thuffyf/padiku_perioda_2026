@@ -2832,9 +2832,45 @@ class _LaporHamaModuleState extends State<LaporHamaModule> {
   bool _isLoading = false;
   File? _imageFile;
   
-  final List<String> _lahanOptions = ['Sawah Blok A', 'Sawah Blok Utara', 'Lahan Belakang Rumah'];
+  List<String> _lahanOptions = ['Sedang memuat lahan...'];
+  bool _isLoadingLahan = true;
+
   final List<String> _hamaOptions = ['Wereng', 'Tikus', 'Walang Sangit', 'Belalang', 'Ulat Grayak', 'Penyakit Blas', 'Lainnya'];
   final List<String> _severityOptions = ['Ringan', 'Sedang', 'Parah'];
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchLahanOptions();
+  }
+
+  Future<void> _fetchLahanOptions() async {
+    final res = await ApiService.getPlantings();
+    if (res['success'] && mounted) {
+      final List<dynamic> data = res['data'];
+      final List<String> loadedLahan = [];
+      for (var p in data) {
+        if (p['location_name'] != null && p['location_name'].toString().trim().isNotEmpty) {
+          loadedLahan.add(p['location_name'].toString());
+        }
+      }
+      setState(() {
+        if (loadedLahan.isEmpty) {
+          _lahanOptions = ['Belum ada lahan'];
+        } else {
+          _lahanOptions = loadedLahan;
+        }
+        _isLoadingLahan = false;
+        // Optionally auto-select if only one lahan
+        if (loadedLahan.length == 1) _selectedLahan = loadedLahan[0];
+      });
+    } else if (mounted) {
+      setState(() {
+        _lahanOptions = ['Gagal memuat lahan'];
+        _isLoadingLahan = false;
+      });
+    }
+  }
 
   @override
   void dispose() {
